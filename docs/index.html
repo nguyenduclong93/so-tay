@@ -12,7 +12,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- font không chặn hiển thị: chữ hiện ngay bằng font máy, font đẹp tải xong thì đổi -->
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* Sổ tay: nói là cách ghi chính (nút tròn lớn), gõ là phụ (lớp trượt).
    Mở lên hiện ngay dữ liệu lưu trên máy, đồng bộ với Google Sheet sau.
@@ -194,9 +195,8 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .login{text-align:center;padding:48px 20px}
 .logo{width:72px;height:72px;margin:0 auto 16px}.logo svg,.brand svg{width:100%;height:100%;display:block}
 nav.tabs .brand{display:none}
-.splash{position:fixed;inset:0;z-index:40;background:#0d1f1a;display:grid;place-items:center;transition:opacity .3s}.splash.out{opacity:0;pointer-events:none}
-.splash svg{width:96px;height:96px}.splash .dw{stroke-dasharray:var(--l);stroke-dashoffset:var(--l);animation:dw .55s cubic-bezier(.6,0,.2,1) forwards}.splash .pp{transform-box:fill-box;transform-origin:center;animation:pp .4s .45s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes dw{to{stroke-dashoffset:0}}@keyframes pp{from{transform:scale(0)}}
+.ld{display:flex;align-items:center;gap:6px;height:64px;margin:6px 0 4px}.ld i{width:9px;border-radius:5px;background:var(--mint);height:18px;animation:eq 1s ease-in-out infinite}.ld i:nth-child(2){animation-delay:-.2s}.ld i:nth-child(3){background:#fff;animation-delay:-.4s}.ld i:nth-child(4){animation-delay:-.6s}
+@keyframes eq{0%,100%{height:16px}50%{height:58px}}
 nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs>button.on svg{transform:translateY(-2px) scale(1.08)}
 .sk{background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:sk 1.2s infinite;border-radius:10px;height:14px;margin:10px 0}
 @keyframes sk{to{background-position:-200% 0}}
@@ -223,7 +223,18 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
  #v-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}#v-set.hide{display:none}#v-set .top{grid-column:1/-1}
  #v-tx{max-width:760px}
 }
-@media (prefers-reduced-motion:reduce){.sheet,.snack,.splash{transition:none}.micbtn::before,.orb,.tx.new,.daybox,.splash *{animation:none!important}.splash .dw{stroke-dashoffset:0}}
+/* Phản hồi khi chạm: nút co lại ngay lúc ngón tay chạm (dưới 0,1 giây), thả ra thì bật lại kiểu lò xo */
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.btn,.ib,.chip,.cpick,.seg button,nav.tabs>button,.pend .btn,.snack button,.lacts .btn{transition:transform .42s cubic-bezier(.3,1.6,.45,1),background-color .2s,color .2s}
+.btn:active,.ib:active,.chip:active,.cpick:active,.seg button:active,.snack button:active,.lacts .btn:active{transform:scale(.94);transition:transform .07s ease-out}
+nav.tabs>button:active{transform:scale(.88);transition:transform .07s ease-out}
+.cat,.fx,button.tx{transition:background-color .25s,transform .42s cubic-bezier(.3,1.6,.45,1);border-radius:14px}
+.cat:active,.fx:active,button.tx:active{transform:scale(.98);background-color:var(--soft);transition:transform .07s,background-color 0s}
+.micbtn{transition:transform .5s cubic-bezier(.3,1.7,.45,1)}.micbtn:active{transform:translateX(-50%) scale(.9);transition:transform .08s ease-out}
+.cal button:active{transform:scale(.88);transition:transform .07s}
+nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius:0 0 3px 3px;background:var(--acc);transition:transform .45s cubic-bezier(.3,1.35,.45,1);pointer-events:none}
+@media (min-width:600px){nav.tabs .ind{display:none}}
+@media (prefers-reduced-motion:reduce){.sheet,.snack{transition:none}.micbtn::before,.orb,.tx.new,.daybox,.ld i{animation:none!important}}
 </style>
 </head>
 <body>
@@ -238,7 +249,7 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
   <div class="top"><div><h1>Sổ tay</h1><div class="sub"><span id="today"></span> · <span class="sync" id="sync"><i></i><span>đang đồng bộ</span></span></div></div>
    <button class="ib" id="typeBtn" aria-label="Gõ thay vì nói"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg></button></div>
   <div class="cols"><div class="colA"><div id="pendTop"></div>
-  <div class="hero" id="hero"><div class="sk" style="width:40%"></div><div class="sk" style="height:40px;width:70%"></div><div class="sk" style="height:90px"></div></div>
+  <div class="hero" id="hero"><div class="lab"><span>Đang mở sổ…</span></div><div class="ld" aria-label="Đang tải"><i></i><i></i><i></i><i></i></div><div class="lab"><span>Lần đầu cần vài giây, những lần sau hiện ngay</span></div></div>
   </div><div class="colB"><div class="fixed" id="fixed"></div>
   <div class="card"><div class="h2"><span>Hôm nay</span><span class="num" id="todaySum"></span></div><div id="todayList"><div class="sk"></div><div class="sk"></div></div></div></div>
  </section>
@@ -277,6 +288,7 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
 </main>
 
 <nav class="tabs hide" id="nav">
+ <span class="ind" id="ind"></span>
  <span class="brand"><svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#0d1f1a"/><g stroke-linecap="round" stroke-width="9"><path class="dw" style="--l:30" d="M30 62v-8" stroke="#2fd593"/><path class="dw" style="--l:40" d="M44 70V42" stroke="#2fd593"/><path class="dw" style="--l:50" d="M58 76V32" stroke="#fff"/><path class="dw" style="--l:40" d="M72 66V46" stroke="#2fd593"/></g><circle class="pp" cx="84" cy="34" r="5.5" fill="#2fd593"/></svg></span>
  <button data-v="home" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hôm nay<span class="badge hide" id="wn"></span></button>
  <button data-v="rp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Báo cáo</button>
@@ -292,7 +304,6 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
 </div>
 <div class="scrim hide" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
-<div class="splash hide" id="splash"><svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#0d1f1a"/><g stroke-linecap="round" stroke-width="9"><path class="dw" style="--l:30" d="M30 62v-8" stroke="#2fd593"/><path class="dw" style="--l:40" d="M44 70V42" stroke="#2fd593"/><path class="dw" style="--l:50" d="M58 76V32" stroke="#fff"/><path class="dw" style="--l:40" d="M72 66V46" stroke="#2fd593"/></g><circle class="pp" cx="84" cy="34" r="5.5" fill="#2fd593"/></svg></div>
 <div class="snack" id="snack" role="status"><span class="m" id="snackM"></span><button id="snackB"></button></div>
 
 <script>
@@ -305,7 +316,7 @@ if(hs.get('k')){localStorage.setItem('st.k',hs.get('k'));history.replaceState(nu
 const A=NAT?NAT.api():localStorage.getItem('st.a'),K=NAT?NAT.key():localStorage.getItem('st.k');
 const API=A&&/^[\w-]{20,120}$/.test(A)?'https://script.google.com/macros/s/'+A+'/exec':null;
 if(!API||!K){$('login').classList.remove('hide');$('v-home').classList.add('hide');return}
-$('nav').classList.remove('hide');
+$('nav').classList.remove('hide');requestAnimationFrame(()=>moveInd());
 async function call(act,body){
  const b=Object.assign({act},body||{});b.key=K;
  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b),redirect:'follow',credentials:'omit'});
@@ -351,17 +362,27 @@ const oMoney=v=>showO?vnd(v):'<span class="mask">••••••</span>';
 // ---------- dữ liệu: hiện bản lưu trên máy ngay, đồng bộ sau ----------
 let ROWS=[],FROM=null,PEND=[],ASK=30,META=null;
 const CK='st.cache.v1';
-function saveCache(){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),meta:META,rows:ROWS,from:FROM,pend:PEND}))}catch(e){}}
-function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!c.meta)return false;applyMeta(c.meta);ROWS=c.rows||[];FROM=c.from;PEND=c.pend||[];return true}catch(e){return false}}
+let FULL=0;
+function saveCache(){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),full:FULL,meta:META,rows:ROWS,from:FROM,pend:PEND}))}catch(e){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!c.meta)return false;applyMeta(c.meta);ROWS=c.rows||[];FROM=c.from;PEND=c.pend||[];FULL=c.full||0;return true}catch(e){return false}}
 function applyMeta(m){META={cats:m.cats,personal:m.personal,work:m.work,askAfter:m.askAfter};CATS=m.cats;COLOR={};CATS.forEach(([n,col])=>COLOR[n]=col);$('cpers').value=m.personal||'';$('cwork').value=m.work||'';$('cask').value=m.askAfter||30}
 const startDefault=()=>{const d=NOW();return (d.getFullYear()-1)+'-'+pad(d.getMonth()+1)+'-01'};
 function setSync(busy,msg){$('sync').classList.toggle('busy',!!busy);$('sync').lastElementChild.textContent=msg}
-function hideSplash(){const s=$('splash');if(s.classList.contains('hide')||s.classList.contains('out'))return;setTimeout(()=>{s.classList.add('out');setTimeout(()=>s.classList.add('hide'),320)},Math.max(0,700-(Date.now()-T0)))}
-async function sync(){
+// Đồng bộ: lần đầu hoặc sau 12 giờ thì tải đủ 1 năm; còn lại chỉ tải 2 tháng gần nhất + khoản chờ (nhẹ, nhanh).
+// Không đổi gì thì không vẽ lại trang để khỏi giật.
+let syncing=null;
+function sync(){return syncing||(syncing=doSync().finally(()=>syncing=null))}
+async function doSync(){
  setSync(1,'đang đồng bộ');
- try{const from=FROM&&FROM<startDefault()?FROM:startDefault();const [m,l,p]=await Promise.all([call('meta'),call('list',{from,to:'9999-12-31'}),call('pending')]);
-  applyMeta(m);ROWS=l.rows;FROM=from;PEND=p.rows;ASK=p.askAfter||30;saveCache();hideSplash();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));refresh()}
- catch(e){hideSplash();setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
+ const sig=()=>ROWS.length+'|'+PEND.length+'|'+JSON.stringify(ROWS.slice(-30))+JSON.stringify(PEND);
+ try{const before=META?sig():'',quick=META&&FULL&&Date.now()-FULL<12*36e5;
+  if(quick){const d=NOW(),q=dkey(new Date(d.getFullYear(),d.getMonth()-1,1));
+   const [l,p]=await Promise.all([call('list',{from:q,to:'9999-12-31'}),call('pending')]);
+   ROWS=ROWS.filter(r=>r.d<q).concat(l.rows);PEND=p.rows;ASK=p.askAfter||30}
+  else{const from=FROM&&FROM<startDefault()?FROM:startDefault();const [m,l,p]=await Promise.all([call('meta'),call('list',{from,to:'9999-12-31'}),call('pending')]);
+   applyMeta(m);ROWS=l.rows;FROM=from;PEND=p.rows;ASK=p.askAfter||30;FULL=Date.now()}
+  saveCache();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));if(sig()!==before)refresh()}
+ catch(e){setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
 async function ensure(from){if(FROM&&from>=FROM)return;const to=FROM?dkey(new Date(new Date(FROM+'T00:00:00').getTime()-864e5)):'9999-12-31';const j=await call('list',{from,to});const seen=new Set(ROWS.map(r=>r.id));ROWS=ROWS.concat(j.rows.filter(r=>!seen.has(r.id)));FROM=from;saveCache()}
 const inM=k=>ROWS.filter(r=>r.d.startsWith(k));
 function agg(k){const o={};for(const r of inM(k))o[r.c]=(o[r.c]||0)+Math.abs(r.a);return o}
@@ -413,7 +434,7 @@ function askCats(items,need,text){
 let NEW=new Set();
 async function commit(items,text){
  try{const r=await call('add',{items});ROWS=ROWS.concat(r.rows);saveCache();
-  const ids=r.rows.map(x=>x.id);NEW=new Set(ids);show('home');
+  const ids=r.rows.map(x=>x.id);NEW=new Set(ids);markDirty();if(view==='home')renderView('home');else show('home');
   snack('Đã ghi '+r.rows.map(x=>`<b>${esc(x.c)}</b> ${vnd(x.a)}`).join(', '),'Hoàn tác',async()=>{try{for(const id of ids)await call('delete',{id});ROWS=ROWS.filter(x=>!ids.includes(x.id));saveCache();refresh();snack('Đã hoàn tác')}catch(e){snack('Lỗi khi hoàn tác')}},6000)}
  catch(e){if(e.j&&e.j.err==='cat')return askCats(items,e.j.need,text);snack('Lỗi kết nối, chưa ghi.','Gõ lại',()=>openType(text))}}
 
@@ -623,16 +644,52 @@ $('logout').onclick=()=>{localStorage.removeItem('st.k');localStorage.removeItem
 
 // ---------- điều hướng ----------
 let view='home';const ORDER=['home','rp','tx','set'],RED=matchMedia('(prefers-reduced-motion: reduce)');
-function show(v){const from=ORDER.indexOf(view),to=ORDER.indexOf(v);view=v;document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+v));document.querySelectorAll('nav.tabs>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));refresh();if(from!==to&&!RED.matches){const el=$('v-'+v),d=to>from?1:-1,wide=innerWidth>=600;el.animate([{opacity:0,transform:wide?`translateY(${d*14}px)`:`translateX(${d*7}%)`},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}if(v==='set')loadSet().catch(()=>snack('Lỗi kết nối'))}
-function refresh(){if(view==='home')renderHome();else renderPend();if(view==='rp')renderRp();if(view==='tx')renderTx()}
-$('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b){show(b.dataset.v);scrollTo(0,0)}};
+// Mỗi tab chỉ dựng lại khi dữ liệu đổi; chuyển tab chỉ là ẩn/hiện + hiệu ứng, và giữ vị trí cuộn riêng từng tab.
+const DIRTY={home:1,rp:1,tx:1,set:1},SCR={};
+function markDirty(){for(const k in DIRTY)DIRTY[k]=1}
+function renderView(v){if(v==='home')renderHome();else renderPend();if(v==='rp')renderRp();if(v==='tx')renderTx();DIRTY[v]=0}
+function show(v,o={}){const from=ORDER.indexOf(view),to=ORDER.indexOf(v);
+ if(from===to){if(DIRTY[v])renderView(v);return}
+ SCR[view]=scrollY;const old=$('v-'+view),el=$('v-'+v);view=v;
+ document.querySelectorAll('nav.tabs>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));moveInd();
+ old.getAnimations().forEach(a=>a.cancel());old.style.transform=old.style.opacity='';old.classList.add('hide');el.classList.remove('hide');
+ if(DIRTY[v])renderView(v);
+ scrollTo(0,SCR[v]||0);
+ if(!RED.matches){const d=to>from?1:-1,wide=innerWidth>=600,x0=o.dx!=null?o.dx+d*innerWidth:null;
+  el.animate(wide?[{opacity:0,transform:`translateY(${d*12}px)`},{opacity:1,transform:'none'}]:[{opacity:x0!=null?.6:0,transform:`translateX(${x0!=null?x0+'px':d*6+'%'}) scale(${x0!=null?1:.985})`},{opacity:1,transform:'none'}],{duration:o.dx!=null?260:300,easing:'cubic-bezier(.22,1,.36,1)'})}
+ if(navigator.vibrate&&o.dx!=null)try{navigator.vibrate(8)}catch(e){}
+ if(v==='set')loadSet().catch(()=>snack('Lỗi kết nối'))}
+function refresh(){markDirty();renderView(view)}
+function moveInd(){const b=document.querySelector(`nav.tabs>[data-v="${view}"]`),i=$('ind');if(!b||!i||innerWidth>=600)return;i.style.transform=`translateX(${b.offsetLeft+b.offsetWidth/2-14}px)`}
+addEventListener('resize',moveInd);document.addEventListener('touchstart',()=>{},{passive:true});
+$('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.dataset.v===view){scrollTo({top:0,behavior:RED.matches?'auto':'smooth'});return}show(b.dataset.v)};
+// Vuốt ngang để đổi tab (điện thoại): trang chạy theo ngón tay, thả quá 1/4 màn hoặc vuốt nhanh thì sang tab kế.
+(()=>{let x0,y0,t0,lock=null,dx=0,el=null;const NO='.hfig,.chips,.bars,.cal,input,textarea,select,.sheet,.listen,nav';
+ const main=document.querySelector('main');
+ main.addEventListener('touchstart',e=>{if(innerWidth>=600||e.touches.length>1||e.target.closest(NO)||!$('scrim').classList.contains('hide')){x0=null;return}
+  x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=performance.now();lock=null;dx=0;el=$('v-'+view)},{passive:true});
+ main.addEventListener('touchmove',e=>{if(x0==null)return;const t=e.touches[0],ddx=t.clientX-x0,ddy=t.clientY-y0;
+  if(lock===null&&Math.hypot(ddx,ddy)>10)lock=Math.abs(ddx)>Math.abs(ddy)*1.3?'x':'y';
+  if(lock!=='x')return;e.preventDefault();const i=ORDER.indexOf(view),edge=(ddx>0&&i===0)||(ddx<0&&i===ORDER.length-1);
+  dx=edge?ddx*.25:ddx;el.style.transform=`translateX(${dx}px)`;el.style.opacity=1-Math.min(.5,Math.abs(dx)/innerWidth)},{passive:false});
+ main.addEventListener('touchend',()=>{if(x0==null||lock!=='x'){x0=null;return}x0=null;const i=ORDER.indexOf(view),v=Math.abs(dx)/(performance.now()-t0),
+  n=dx<0?i+1:i-1,go=n>=0&&n<ORDER.length&&(Math.abs(dx)>innerWidth*.25||v>.45);
+  if(go){el.style.transform=el.style.opacity='';show(ORDER[n],{dx})}
+  else{const a=el.animate([{transform:`translateX(${dx}px)`,opacity:el.style.opacity},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'});el.style.transform=el.style.opacity=''}});
+ main.addEventListener('touchcancel',()=>{if(el){el.style.transform=el.style.opacity=''}x0=null});
+})();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 
-const had=loadCache(),T0=Date.now();if(!had)$('splash').classList.remove('hide');
+loadCache();
 const p0=qs.get('p')||hs.get('p');
 renderHome();if(p0)renderPend(p0);
 sync();
-if(!NAT&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Khung app lưu sẵn trên máy (cả trong app Android): mở không phải chờ mạng.
+// Có bản web mới thì tải ngầm; nếu anh chưa chạm gì thì nạp lại ngay, không thì lần mở app sau sẽ dùng bản mới.
+if('serviceWorker' in navigator){let touched=false,fresh=false;addEventListener('pointerdown',()=>touched=true,{once:true});
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='new')return;fresh=true;if(!touched&&performance.now()<4000)location.reload()});
+ document.addEventListener('visibilitychange',()=>{if(fresh&&document.visibilityState==='visible')location.reload()});
+ navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
 </script>
 </body>
