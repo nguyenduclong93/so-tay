@@ -40,6 +40,7 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".NotiAction" android:exported="false" />
         <service
             android:name=".BankListener"
             android:exported="true"
