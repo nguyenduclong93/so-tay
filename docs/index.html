@@ -6,7 +6,10 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Sổ tay</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="theme-color" content="#1a7f5a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f6f6f3;--card:#fff;--ink:#1d2327;--mute:#69737a;--line:#e3e5e2;--acc:#1a7f5a;--bar:#2f6fdd;--bar2:#a8c1ef;--neg:#c23b2a;--pos:#167a45}
 @media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1c1f23;--ink:#e8eaec;--mute:#9aa3aa;--line:#2c3035;--acc:#3cba8a;--bar:#6b9cf0;--bar2:#33476b;--neg:#ff7a68;--pos:#54c98a}}
@@ -23,7 +26,7 @@ textarea{resize:vertical;min-height:44px}
 .big{font-size:26px;font-weight:700;letter-spacing:-.5px}.mute{color:var(--mute)}.s{font-size:13px}
 .neg{color:var(--neg)}.pos{color:var(--pos)}
 .kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpi div{min-width:0}
-.cat{display:grid;grid-template-columns:132px 1fr 84px;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.cat{display:grid;grid-template-columns:minmax(150px,46%) 1fr 64px;gap:8px;align-items:center;margin:5px 0;white-space:nowrap;font-size:14px}
 .cat .t{height:12px;background:var(--bar2);border-radius:0 4px 4px 0;position:relative}
 .cat .t i{position:absolute;left:0;top:0;bottom:0;background:var(--bar);border-radius:0 4px 4px 0}
 .cat .v{text-align:right;font-variant-numeric:tabular-nums}
@@ -45,6 +48,12 @@ dialog{border:0;border-radius:14px;padding:16px;background:var(--card);color:var
 dialog label{display:block;font-size:13px;color:var(--mute);margin:8px 0 2px}
 .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none}.toast.on{opacity:1}
 .hide{display:none!important}
+.quick textarea{font-size:18px;min-height:56px}
+.mic{width:56px;height:56px;border-radius:50%;font-size:24px;padding:0;flex:none}
+.mic.on{background:var(--neg);border-color:var(--neg);color:#fff;animation:p 1s infinite}
+@keyframes p{50%{opacity:.6}}
+.saved{margin-top:8px}.saved .tx{cursor:default}.saved button{padding:4px 10px;font-size:13px}
+.pend{border-left:4px solid var(--neg)}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left}td.r,th.r{text-align:right}
 </style>
 </head>
@@ -52,22 +61,22 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;borde
 <main>
  <section id="login" class="card hide">
   <h2>Kết nối sổ</h2>
-  <p class="s mute">Mở trang này từ lệnh /app trong bot Telegram. Nút "Mở trên trình duyệt" sẽ tự đăng nhập.</p>
+  <p class="s mute">Mở sổ bằng app Sổ tay trên điện thoại, hoặc bằng link "mở sổ trên trình duyệt" lúc cài đặt.</p>
  </section>
 
  <section id="v-home">
+  <div id="pendTop"></div>
+  <div class="card quick">
+   <div class="row"><textarea id="say" rows="2" placeholder="Nói hoặc gõ: ăn trưa 45k và gửi xe 5k" enterkeyhint="send" autofocus></textarea><button class="mic hide" id="mic" aria-label="Nói">🎤</button></div>
+   <div class="row" style="margin-top:8px"><span class="s mute sp" id="hint">Enter để ghi</span><button class="pri" id="go">Ghi</button></div>
+   <div id="drafts" class="saved"></div>
+  </div>
   <div class="card">
    <div class="row"><button id="prev" aria-label="Tháng trước">‹</button><b id="mlabel" class="sp" style="text-align:center"></b><button id="next" aria-label="Tháng sau">›</button></div>
    <div class="kpi" style="margin-top:10px">
     <div><div class="s mute">Chi</div><div class="big" id="kchi">…</div></div>
     <div><div class="s mute">Không tính Gia đình & Others</div><div class="big" id="kcore">…</div></div>
    </div>
-   <div class="s mute" id="kthu"></div>
-  </div>
-  <div class="card">
-   <h2>Ghi nhanh</h2>
-   <div class="row"><textarea id="say" rows="1" placeholder="ăn trưa 45k và gửi xe 5k"></textarea><button class="pri" id="go">Ghi</button></div>
-   <div id="drafts"></div>
   </div>
   <div class="card"><h2>Theo nhóm</h2><div id="cats"></div></div>
   <div class="card"><h2>Giao dịch</h2><div id="list"></div></div>
@@ -102,7 +111,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;borde
    <label class="s mute">Hỏi lại sau bao nhiêu phút nếu chưa nhập</label><input id="cask" inputmode="numeric">
    <div class="row" style="margin-top:8px"><span class="sp"></span><button class="pri" id="savecfg">Lưu</button></div>
   </div>
-  <div class="card s mute">Dữ liệu nằm trong Google Sheet của anh. Trang này không lưu gì ngoài khoá đăng nhập trên máy. <button id="logout">Đăng xuất máy này</button></div>
+  <div class="card s mute">Dữ liệu nằm trong Google Sheet của anh. Trang này chỉ nhớ khoá đăng nhập trên máy này. <button id="logout">Đăng xuất máy này</button> <button id="appset" class="hide">Cài đặt app Android</button></div>
  </section>
 </main>
 
@@ -123,23 +132,19 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;borde
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-const TG=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData?Telegram.WebApp:null;
-if(TG){TG.ready();TG.expand()}
-// --- khoá: ?a=<mã Apps Script>, #k=<khoá web> (chỉ khi mở trên trình duyệt) ---
+const NAT=window.SoTayNative||null; // app Android đưa khoá vào qua cầu nối, không lưu trên web
 const qs=new URLSearchParams(location.search),hs=new URLSearchParams(location.hash.slice(1));
 if(qs.get('a'))localStorage.setItem('st.a',qs.get('a'));
-// khoá web chỉ giữ trong phiên này (sessionStorage), không để lại lâu dài trên tên miền github.io dùng chung
-if(hs.get('k')){sessionStorage.setItem('st.k',hs.get('k'));history.replaceState(null,'',location.pathname+location.search)}
-const A=localStorage.getItem('st.a'),K=sessionStorage.getItem('st.k');
+// trên máy tính: khoá đến từ link cài đặt (#k=...), lưu lại để lần sau mở thẳng
+if(hs.get('k')){localStorage.setItem('st.k',hs.get('k'));history.replaceState(null,'',location.pathname+location.search)}
+const A=NAT?NAT.api():localStorage.getItem('st.a'),K=NAT?NAT.key():localStorage.getItem('st.k');
 const API=A&&/^[\w-]{20,120}$/.test(A)?'https://script.google.com/macros/s/'+A+'/exec':null;
-if(!API||(!TG&&!K)){$('login').classList.remove('hide');$('v-home').classList.add('hide');return}
-
+if(!API||!K){$('login').classList.remove('hide');$('v-home').classList.add('hide');return}
 async function call(act,body){
- const b=Object.assign({act},body||{});
- if(TG)b.init=TG.initData;else b.key=K;
+ const b=Object.assign({act},body||{});b.key=K;
  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b),redirect:'follow',credentials:'omit'});
  const j=await r.json();
- if(!j.ok){if(j.err==='auth'){toast('Khoá không đúng, mở lại từ /app');}throw new Error(j.err||'loi')}
+ if(!j.ok){if(j.err==='auth'){toast('Khoá không đúng. Kết nối lại app hoặc mở lại link cài đặt.');}throw new Error(j.err||'loi')}
  return j;
 }
 // --- tiện ích ---
@@ -167,7 +172,7 @@ function catBars(by,el){
 }
 function renderMonth(){
  const s=sums(ROWS);$('kchi').textContent=fmt(s.chi);$('kcore').textContent=fmt(s.core);
- $('kthu').textContent=s.thu?'Thu: '+fmt(s.thu):'';catBars(s.by,$('cats'));
+catBars(s.by,$('cats'));
  const days={};ROWS.slice().sort((a,b)=>a.d<b.d?1:-1).forEach(r=>(days[r.d]=days[r.d]||[]).push(r));
  $('list').innerHTML=Object.keys(days).length?Object.entries(days).map(([d,rs])=>{const tot=rs.filter(r=>kind(r.c)===0).reduce((a,r)=>a+Math.abs(r.a),0);
   return `<div class="day"><span class="sp">${d.slice(8)}/${d.slice(5,7)}</span><span>${tot?'−'+fmt(tot):''}</span></div>`+rs.map(r=>{const k=kind(r.c),p=k===1||k===3;
@@ -177,19 +182,40 @@ $('prev').onclick=()=>{mon.setMonth(mon.getMonth()-1);loadMonth()};
 $('next').onclick=()=>{mon.setMonth(mon.getMonth()+1);loadMonth()};
 $('list').onclick=e=>{const t=e.target.closest('.tx');if(t)openEdit(ROWS.find(r=>r.id===t.dataset.id))};
 
-// --- ghi nhanh ---
-$('go').onclick=async()=>{const t=$('say').value.trim();if(!t)return;$('go').disabled=true;
- try{const j=await call('parse',{text:t});if(!j.items.length){toast('Chưa thấy số tiền');return}drafts=j.items;renderDrafts()}catch(e){toast('Lỗi kết nối')}finally{$('go').disabled=false}};
-$('say').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('go').click()}};
-function renderDrafts(){
- $('drafts').innerHTML=drafts.length?drafts.map((r,i)=>`<div class="it" data-i="${i}"><input data-f="a" inputmode="numeric" aria-label="Số tiền" value="${Math.abs(r.a).toLocaleString('vi-VN')}"><select data-f="c" aria-label="Nhóm">${opts(r.c)}</select><input data-f="n" aria-label="Ghi chú" value="${esc(r.n)}"><input data-f="d" type="date" aria-label="Ngày" value="${r.d}"></div>`).join('')+'<div class="row" style="margin-top:8px"><button id="dcan">Huỷ</button><span class="sp"></span><button class="pri" id="dok">Lưu '+drafts.length+' khoản</button></div>':'';
- if(!drafts.length)return;
- $('dcan').onclick=()=>{drafts=[];renderDrafts()};
- $('dok').onclick=async()=>{
-  document.querySelectorAll('#drafts .it').forEach(el=>{const r=drafts[+el.dataset.i];el.querySelectorAll('[data-f]').forEach(f=>{const k=f.dataset.f;if(k==='a')r.a=+f.value.replace(/\D/g,'');else r[k]=f.value});const kk=kind(r.c);r.a=(kk===1||kk===3?1:-1)*Math.abs(r.a)});
-  try{await call('add',{items:drafts});toast('Đã lưu');drafts=[];$('say').value='';renderDrafts();YROWS=null;loadMonth()}catch(e){toast('Không lưu được')}};
-}
+// --- ghi nhanh: bóc tách rồi lưu luôn, hiện kết quả kèm Sửa/Xoá ---
+let SAVED=[];
+async function quickSave(){const t=$('say').value.trim();if(!t)return;$('go').disabled=true;$('hint').textContent='Đang ghi…';
+ try{const j=await call('parse',{text:t});if(!j.items.length){$('hint').textContent='Chưa thấy số tiền. Thử: ăn trưa 45k';return}
+  const r=await call('add',{items:j.items});SAVED=r.rows.concat(SAVED).slice(0,6);$('say').value='';$('hint').textContent='Đã ghi '+r.rows.length+' khoản';renderSaved();YROWS=null;loadMonth()}
+ catch(e){$('hint').textContent='Lỗi kết nối, chữ vẫn còn trong ô, bấm Ghi lại'}finally{$('go').disabled=false}}
+function renderSaved(){$('drafts').innerHTML=SAVED.map(r=>{const k=kind(r.c),p=k===1||k===3;return `<div class="tx" data-id="${esc(r.id)}"><div class="n"><b>${esc(r.c)}</b><div class="s mute">${esc(r.n||'')} · ${r.d.slice(8)}/${r.d.slice(5,7)}</div></div><div class="a ${p?'pos':''}">${p?'+':'−'}${fmt(r.a)}</div><button data-e>Sửa</button><button data-x>Xoá</button></div>`}).join('')}
+$('drafts').onclick=async e=>{const t=e.target.closest('.tx');if(!t)return;const r=SAVED.find(x=>x.id===t.dataset.id);if(!r)return;
+ if(e.target.hasAttribute('data-e'))openEdit(r);
+ if(e.target.hasAttribute('data-x')){try{await call('delete',{id:r.id});SAVED=SAVED.filter(x=>x!==r);renderSaved();toast('Đã xoá');loadMonth()}catch(e){toast('Lỗi')}}};
+$('go').onclick=quickSave;
+$('say').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();quickSave()}};
 
+// --- nói: app Android dùng nhận dạng giọng nói của máy; trình duyệt Chrome dùng Web Speech nếu có ---
+let micTarget=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const canMic=!!(NAT&&NAT.listen)||!!SR;
+function startMic(target,btn){micTarget={target,btn};btn.classList.add('on');
+ if(NAT&&NAT.listen){NAT.listen();return}
+ const r=new SR();r.lang='vi-VN';r.interimResults=true;r.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;window.onNativeSpeech(t,e.results[e.results.length-1].isFinal)};r.onend=()=>btn.classList.remove('on');r.onerror=()=>{btn.classList.remove('on');toast('Không nghe được')};r.start()}
+window.onNativeSpeech=(text,final)=>{if(!micTarget)return;micTarget.target.value=text;if(final){micTarget.btn.classList.remove('on');const t=micTarget.target;micTarget=null;if(text.trim())(t.id==='say'?quickSave():t.closest('[data-id]').querySelector('[data-x=ok]').click())}};
+window.onNativeSpeechError=()=>{if(micTarget){micTarget.btn.classList.remove('on');micTarget=null}toast('Không nghe được, thử lại')};
+if(canMic){$('mic').classList.remove('hide');$('mic').onclick=()=>startMic($('say'),$('mic'))}
+
+// --- khoản ngân hàng chưa nhập: hiện ngay đầu trang ---
+function pendCard(w){return `<div class="card pend" data-id="${esc(w.id)}"><div class="row"><b class="neg sp">${w.a<0?'−':'+'}${fmt(w.a)}</b><span class="s mute">${esc(w.luc.slice(11,16))} ${esc(w.luc.slice(8,10))}/${esc(w.luc.slice(5,7))}</span></div><div class="s mute">${esc(w.nd)}</div><div class="row" style="margin-top:6px"><input data-f="t" placeholder="Khoản gì? vd: cafe với khách">${canMic?'<button class="mic" data-mic aria-label="Nói">🎤</button>':''}</div><div class="row" style="margin-top:6px"><button data-x="s">Bỏ qua</button><button data-x="x">Không tính</button><span class="sp"></span><button class="pri" data-x="ok">Ghi</button></div></div>`}
+async function pendAct(e){const b=e.target.closest('[data-x],[data-mic]');if(!b)return;const el=b.closest('[data-id]'),id=el.dataset.id;
+ if(b.hasAttribute('data-mic'))return startMic(el.querySelector('[data-f=t]'),b);
+ try{if(b.dataset.x==='ok'){const t=el.querySelector('[data-f=t]').value.trim();if(!t){toast('Nói hoặc gõ khoản gì đã');return}await call('resolveText',{id,text:t});toast('Đã ghi')}
+  else await call('resolve',{id,skip:b.dataset.x});el.remove();loadWait().catch(()=>{});loadMonth()}catch(e){toast('Lỗi')}}
+$('pendTop').onclick=pendAct;
+async function loadPendTop(focusId){const j=await call('pending');const due=j.rows.filter(w=>w.a&&(w.id===focusId||Date.now()-new Date(w.luc+'+07:00').getTime()>=(j.askAfter||30)*60000));
+ $('pendTop').innerHTML=due.map(pendCard).join('');const f=focusId&&$('pendTop').querySelector(`[data-id="${CSS.escape(focusId)}"] input`);if(f)f.focus()}
+window.openPending=id=>{show('home');loadPendTop(id)};
 // --- sửa ---
 let cur=null;
 function openEdit(r){if(!r)return;cur=r;$('ea').value=Math.abs(r.a).toLocaleString('vi-VN');$('ec').innerHTML=opts(r.c);$('en').value=r.n||'';$('ed').value=r.d;$('dlg').showModal()}
@@ -217,11 +243,9 @@ $('cols').onclick=e=>{const d=e.target.closest('[data-m]');if(!d)return;mon=new 
 $('yprev').onclick=()=>{year--;loadYear()};$('ynext').onclick=()=>{year++;loadYear()};
 
 // --- chờ ---
-let WAIT=[];
-async function loadWait(){const j=await call('pending');WAIT=j.rows;const n=WAIT.filter(w=>w.st!=='khongdoc').length;$('wn').textContent=n;$('wn').classList.toggle('hide',!n);
- $('wait').innerHTML=WAIT.length?WAIT.map(w=>`<div class="it" data-id="${esc(w.id)}"><div class="full"><b class="${w.a<0?'neg':'pos'}">${w.a?(w.a<0?'−':'+')+fmt(w.a):'?'}</b> <span class="s mute">${esc(w.luc.slice(11,16))} ${esc(w.luc.slice(8,10))}/${esc(w.luc.slice(5,7))}${w.st==='khongdoc'?' · không đọc được số tiền':''}</span><div class="s mute">${esc(w.nd)}</div></div><select data-f="c">${opts('Ăn uống')}</select><input data-f="n" placeholder="Ghi chú"><div class="full row"><button data-x="s">Bỏ qua</button><button data-x="x">Không tính</button><span class="sp"></span>${w.a?'<button class="pri" data-x="ok">Ghi</button>':''}</div></div>`).join(''):'<div class="s mute">Không có khoản nào đang chờ.</div>'}
-$('wait').onclick=async e=>{const b=e.target.closest('[data-x]');if(!b)return;const el=b.closest('[data-id]'),id=el.dataset.id;
- try{if(b.dataset.x==='ok')await call('resolve',{id,c:el.querySelector('[data-f=c]').value,n:el.querySelector('[data-f=n]').value});else await call('resolve',{id,skip:b.dataset.x});toast('Xong');loadWait()}catch(e){toast('Lỗi')}};
+async function loadWait(){const j=await call('pending');const n=j.rows.filter(w=>w.st!=='khongdoc').length;$('wn').textContent=n;$('wn').classList.toggle('hide',!n);
+ $('wait').innerHTML=j.rows.length?j.rows.map(w=>w.a?pendCard(w):`<div class="card" data-id="${esc(w.id)}"><span class="s mute">Không đọc được số tiền: ${esc(w.nd)}</span><div class="row"><span class="sp"></span><button data-x="s">Bỏ qua</button></div></div>`).join(''):'<div class="s mute">Không có khoản nào đang chờ.</div>'}
+$('wait').onclick=pendAct;
 
 // --- cài đặt ---
 async function loadSet(){const j=await call('rules');renderRules(j.rules.length?j.rules:[['','Ăn uống']])}
@@ -231,7 +255,8 @@ $('rules').onclick=e=>{if(e.target.hasAttribute('data-del'))e.target.parentEleme
 $('addrule').onclick=()=>renderRules(readRules().concat([['','Ăn uống']]));
 $('saverules').onclick=async()=>{try{await call('setRules',{rules:readRules()});toast('Đã lưu luật')}catch(e){toast('Lỗi')}};
 $('savecfg').onclick=async()=>{try{await call('config',{personal:$('cpers').value,work:$('cwork').value,askAfter:$('cask').value});toast('Đã lưu')}catch(e){toast('Lỗi')}};
-$('logout').onclick=()=>{sessionStorage.removeItem('st.k');localStorage.removeItem('st.a');location.reload()};
+if(NAT&&NAT.openSetup){$('appset').classList.remove('hide');$('appset').onclick=()=>NAT.openSetup();$('logout').classList.add('hide')}
+$('logout').onclick=()=>{localStorage.removeItem('st.k');localStorage.removeItem('st.a');location.reload()};
 
 // --- điều hướng ---
 const LOAD={home:loadMonth,year:loadYear,wait:loadWait,set:loadSet};
@@ -239,7 +264,8 @@ function show(v){document.querySelectorAll('main>section[id^=v-]').forEach(s=>s.
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;show(b.dataset.v);LOAD[b.dataset.v]().catch(()=>toast('Lỗi kết nối'))};
 
 (async()=>{try{const m=await call('meta');CATS=m.cats;CATS.forEach(([n,,i])=>KIND[n]=i);$('cpers').value=m.personal||'';$('cwork').value=m.work||'';$('cask').value=m.askAfter||30;
- await loadMonth();loadWait().catch(()=>{})}catch(e){if(String(e.message)!=='auth')toast('Không kết nối được sổ')}})();
+ await loadMonth();loadWait().catch(()=>{});loadPendTop(qs.get('p')||hs.get('p')).catch(()=>{});if(!qs.get('p'))$('say').focus()}catch(e){if(String(e.message)!=='auth')toast('Không kết nối được sổ')}})();
+if(!NAT&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
 </body>

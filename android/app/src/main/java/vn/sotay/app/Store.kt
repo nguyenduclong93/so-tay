@@ -16,6 +16,8 @@ object Store {
 
     fun endpoint(c: Context): String = sp(c).getString("u", "") ?: ""
     fun key(c: Context): String = sp(c).getString("k", "") ?: ""
+    fun webKey(c: Context): String = sp(c).getString("w", "") ?: ""
+    fun apiId(c: Context): String = Regex("/s/([\\w-]+)/exec").find(endpoint(c))?.groupValues?.get(1) ?: ""
     fun apps(c: Context): Set<String> =
         (sp(c).getString("apps", DEFAULT_APPS) ?: DEFAULT_APPS).split(',', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
@@ -24,9 +26,9 @@ object Store {
     /** Mã cấu hình bot gửi: base64(JSON {u: địa chỉ Apps Script, k: khoá}). Chỉ nhận địa chỉ script.google.com. */
     fun applyConfigCode(c: Context, code: String): Boolean = try {
         val j = JSONObject(String(Base64.decode(code.trim(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)))
-        val u = j.getString("u"); val k = j.getString("k")
-        if (!Regex("^https://script\\.google\\.com/macros/s/[\\w-]+/exec$").matches(u) || k.length < 20) false
-        else { sp(c).edit().putString("u", u).putString("k", k).apply(); true }
+        val u = j.getString("u"); val k = j.getString("k"); val w = j.optString("w")
+        if (!Regex("^https://script\\.google\\.com/macros/s/[\\w-]+/exec$").matches(u) || k.length < 20 || w.length < 20) false
+        else { sp(c).edit().putString("u", u).putString("k", k).putString("w", w).apply(); true }
     } catch (e: Exception) { false }
 
     @Synchronized fun enqueue(c: Context, item: JSONObject) {
@@ -54,6 +56,13 @@ object Store {
         sp(c).edit().putString("log", a.toString()).apply()
     }
     fun logs(c: Context): List<String> { val a = JSONArray(sp(c).getString("log", "[]")); return (0 until a.length()).map { a.getString(it) }.reversed() }
+
+    // khoản ngân hàng đã nhắc rồi, khỏi nhắc lại
+    @Synchronized fun wasNotified(c: Context, id: String) = (sp(c).getStringSet("nt", emptySet()) ?: emptySet()).contains(id)
+    @Synchronized fun markNotified(c: Context, id: String) {
+        val s = (sp(c).getStringSet("nt", emptySet()) ?: emptySet()).toMutableList(); s.add(id)
+        sp(c).edit().putStringSet("nt", s.takeLast(300).toSet()).apply()
+    }
 
     // Lọc OTP ngay trên máy: tin nào dính các từ này không bao giờ rời điện thoại
     private val OTP = Regex(

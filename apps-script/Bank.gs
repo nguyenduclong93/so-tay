@@ -1,6 +1,6 @@
 // ===== Thông báo ngân hàng: lưới an toàn, không tự ghi =====
 // APK gửi nguyên văn thông báo (đã lọc OTP trên máy). Ở đây: bóc số tiền, lọc tài khoản,
-// khớp với khoản anh đã nhập tay; khoản nào không khớp thì sau ASK_AFTER_MIN phút bot hỏi.
+// khớp với khoản anh đã nhập tay; khoản nào không khớp thì sau ASK_AFTER_MIN phút app trên điện thoại nhắc.
 
 const OTP_RE = /\b(otp|smart\s?otp|passcode|verification)\b|m[aã]\s*x[aá]c\s*(th[uự]c|nh[aậ]n)|m[aậ]t\s*kh[aẩ]u|kh[oô]ng\s*(chia\s*s[eẻ]|cung\s*c[aấ]p)/i;
 
@@ -51,7 +51,7 @@ function handleNoti(b) {
     const work = acctList('WORK_ACCT'), mine = acctList('PERSONAL_ACCT');
     if (work.length && acctMatch(p.acct, work)) row.trangthai = 'congviec';
     else if (mine.length && p.acct && !acctMatch(p.acct, mine)) row.trangthai = 'congviec';
-    else if (p.amt > 0 && prop('ASK_INCOMING') !== '1') row.trangthai = 'tienvao';
+    else if (p.amt > 0) row.trangthai = 'tienvao'; // chỉ quản lý chi: tiền vào bỏ qua
   }
   sheet(SH.TB).appendRow(HDR.ThongBao.map(k => row[k]));
   row._row = sheet(SH.TB).getLastRow();
@@ -77,42 +77,12 @@ function matchTxToNoti(tx) {
   setCells(SH.TB, t._row, { trangthai: 'khop', giaodich: tx.id });
   const g = findRow(SH.GD, tx.id); if (g) setCells(SH.GD, g._row, { thongbao: t.id });
   tx.thongbao = t.id;
-  if (t.msg) tg('editMessageText', { chat_id: prop('OWNER_ID'), message_id: +t.msg, text: '✓ Đã khớp: ' + fmt(amt) + (tx.ghichu ? ' · ' + tx.ghichu : ''), parse_mode: 'HTML' });
   return true;
 }
 function unlinkNoti(tx) {
   if (!tx.thongbao) return;
   const t = findRow(SH.TB, tx.thongbao);
   if (t) setCells(SH.TB, t._row, { trangthai: 'moi', giaodich: '', msg: '' });
-}
-
-function notiLine(t) {
-  const hm = String(t.luc).slice(11, 16), d = String(t.luc).slice(8, 10) + '/' + String(t.luc).slice(5, 7);
-  const p = parseBank(t.tieude, t.noidung) || {};
-  return '🏦 ' + (+t.sotien < 0 ? '−' : '+') + fmt(t.sotien) + ' lúc ' + hm + ' ' + d + (p.nd ? '\n<i>' + esc(p.nd) + '</i>' : '');
-}
-function askOne(t) {
-  const p = parseBank(t.tieude, t.noidung) || {};
-  loadBrain();
-  const guess = p.nd ? ViCore.parseText('1k ' + p.nd)[0] : null;
-  const names = CAT_NAMES(), row1 = [];
-  if (guess && guess.c !== 'Khác') row1.push({ text: guess.c, callback_data: 'k|' + t.id + '|' + names.indexOf(guess.c) });
-  row1.push({ text: 'Chọn nhóm…', callback_data: 'm|' + t.id });
-  const r = send(notiLine(t) + '\nKhoản gì anh? Trả lời tin này bằng chữ hoặc giọng.', { reply_markup: { inline_keyboard: [row1, [{ text: 'Không tính', callback_data: 'x|' + t.id }, { text: 'Bỏ qua', callback_data: 's|' + t.id }]] } });
-  if (r && r.ok) setCells(SH.TB, t._row, { trangthai: 'dahoi', msg: r.result.message_id });
-}
-// chạy mỗi 10 phút
-function askPending() {
-  if (!prop('OWNER_ID')) return;
-  const h = +Utilities.formatDate(new Date(), TZ, 'H');
-  if (h < 7 || h >= 23) return;                 // không làm phiền ban đêm
-  const wait = (+prop('ASK_AFTER_MIN') || 30) * 60000, now = Date.now();
-  withLock(() => {
-    readAll(SH.TB).filter(t => t.trangthai === 'moi').forEach(t => {
-      const at = Utilities.parseDate(String(t.luc), TZ, "yyyy-MM-dd'T'HH:mm:ss").getTime();
-      if (now - at >= wait) askOne(t);
-    });
-  });
 }
 
 function notiToTx(tb, cat, note) {
@@ -123,13 +93,12 @@ function notiToTx(tb, cat, note) {
   if (note) learn(note, cat);
   return r;
 }
-function resolveNotiByText(tb, text) {
+// gán khoản ngân hàng theo một câu nói; dùng chung cho bot và app
+function notiFromText(tb, text) {
   const L = loadBrain();
   const parsed = ViCore.parseText(text, new Date(), L)[0];
   let cat, note;
   if (parsed) { cat = parsed.c; note = parsed.n; }
   else { cat = ViCore.parseText('1k ' + text, new Date(), L)[0].c; note = text.charAt(0).toUpperCase() + text.slice(1); }
-  const r = notiToTx(tb, cat, note);
-  if (tb.msg) tg('editMessageText', { chat_id: prop('OWNER_ID'), message_id: +tb.msg, text: notiLine(tb) + '\n→ đã ghi', parse_mode: 'HTML' });
-  replyRows([r]);
+  return notiToTx(tb, cat, note);
 }

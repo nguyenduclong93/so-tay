@@ -7,6 +7,7 @@ const HDR = {
   GiaoDich: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg'],
   Hoc: ['cum', 'nhom', 'diem'],
+  LuuTru: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   Luat: ['tukhoa', 'nhom'],
   NhatKy: ['luc', 'loai', 'chitiet']
 };
@@ -105,63 +106,78 @@ function addTx(items, source, ref) {
   }
   return out;
 }
+// Chuyển dữ liệu cũ sang bộ 9 nhóm chi; khoản thu, vay/nợ dời sang tab LuuTru (không mất, không vào báo cáo). Chạy một lần.
+function migrateSpend() {
+  if (prop('MIG_SPEND')) return { ok: true, skip: true };
+  const s = sheet(SH.GD), n = s.getLastRow();
+  let moved = 0;
+  if (n > 1) {
+    const w = HDR.GiaoDich.length, vals = s.getRange(2, 1, n - 1, w).getValues(), ci = HDR.GiaoDich.indexOf('nhom');
+    const keep = [], arch = [];
+    vals.forEach(r => { const c = ViCore.remap(String(r[ci])); if (c) { r[ci] = c; keep.push(r); } else arch.push(r); });
+    if (arch.length) {
+      const a = sheet('LuuTru');
+      a.getRange(a.getLastRow() + 1, 1, arch.length, w).setValues(arch);
+    }
+    s.getRange(2, 1, n - 1, w).clearContent();
+    if (keep.length) { s.getRange(2, 1, keep.length, w).setValues(keep); s.getRange(2, 2, keep.length, 1).setNumberFormat('@'); }
+    if (arch.length) s.deleteRows(keep.length + 2, arch.length);
+    moved = arch.length;
+  }
+  const h = sheet(SH.HOC), m = h.getLastRow();
+  if (m > 1) {
+    const agg = {};
+    h.getRange(2, 1, m - 1, 3).getValues().forEach(([k, c, x]) => { const nc = ViCore.remap(String(c)); if (!k || !nc) return; const key = k + '\u0001' + nc; agg[key] = (agg[key] || 0) + (+x || 1); });
+    const rows = Object.keys(agg).map(key => { const [k, c] = key.split('\u0001'); return [k, c, agg[key]]; });
+    h.getRange(2, 1, m - 1, 3).clearContent();
+    if (rows.length) h.getRange(2, 1, rows.length, 3).setValues(rows);
+    if (m - 1 > rows.length) h.deleteRows(rows.length + 2, m - 1 - rows.length);
+  }
+  PROPS.setProperty('MIG_SPEND', '1');
+  return { ok: true, moved };
+}
 function catKind(c) { const x = ViCore.CAT[c]; return x ? x.i : 0; }
 
 // ---------- web: điểm vào ----------
+function apiId() { const m = /\/s\/([^/]+)\/exec/.exec(ScriptApp.getService().getUrl() || ''); return m ? m[1] : ''; }
+function webUrl() { return (prop('WEB_URL') || 'https://nguyenduclong93.github.io/so-tay/') + '?a=' + apiId(); }
+// Mã cấu hình cho APK: địa chỉ + khoá gửi thông báo + khoá đọc sổ
+function appConfigCode() { return Utilities.base64EncodeWebSafe(JSON.stringify({ u: ScriptApp.getService().getUrl(), k: prop('APP_KEY'), w: prop('WEB_KEY') })); }
+
 function doGet(e) {
-  const p = (e && e.parameter) || {};
-  if (!prop('OWNER_ID')) return HtmlService.createHtmlOutput(SETUP_HTML).setTitle('Cài đặt Sổ tay').addMetaTag('viewport', 'width=device-width, initial-scale=1');
-  return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">Sổ tay đã cài đặt xong. Mở bot Telegram để dùng.</p>');
+  if (!prop('OWNER_SET')) return HtmlService.createHtmlOutput(SETUP_HTML).setTitle('Cài đặt Sổ tay').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">Sổ tay đã cài đặt xong.</p>');
 }
 
 function doPost(e) {
-  const p = (e && e.parameter) || {};
   const body = (e && e.postData && e.postData.contents) || '';
-  // Telegram gọi vào kèm ?k=TG_KEY. Trả HtmlOutput (không phải ContentService) để tránh lỗi 302 khiến Telegram gửi lặp.
-  if (p.k && prop('TG_KEY') && safeEq(p.k, prop('TG_KEY'))) {
-    try { handleUpdate(JSON.parse(body)); } catch (err) { log('tg-loi', err.stack || err); }
-    return HtmlService.createHtmlOutput('ok');
-  }
   let b = {};
   try { b = JSON.parse(body); } catch (err) { return json({ ok: false }); }
   if (b.t === 'noti') {
     if (!prop('APP_KEY') || !safeEq(b.k, prop('APP_KEY'))) return json({ ok: false });
     try { return json(withLock(() => handleNoti(b))); } catch (err) { log('noti-loi', err.stack || err); return json({ ok: false }); }
   }
-  return json(api(b, p));
+  return json(api(b));
 }
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-// ---------- trang cài đặt lần đầu (chỉ dùng được khi chưa có chủ) ----------
-const SETUP_HTML = `<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui,sans-serif;max-width:520px;margin:24px auto;padding:0 16px;color:#222}input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}button{background:#1a7f5a;color:#fff;border:0;border-radius:8px}#out{margin-top:16px;line-height:1.5}a.big{display:block;text-align:center;background:#2a8bd8;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin-top:8px}</style>
-<h2>Cài đặt Sổ tay</h2><p>Dán token bot lấy từ BotFather vào đây. Token chỉ lưu trong Apps Script của anh.</p>
-<input id="t" placeholder="1234567890:AA..." autocomplete="off"><button id="b">Kết nối bot</button><div id="out"></div>
-<script>document.getElementById('b').onclick=function(){var o=document.getElementById('out');o.textContent='Đang kết nối...';google.script.run.withSuccessHandler(function(r){if(!r.ok){o.textContent=r.msg;return}o.innerHTML='Xong. Bấm nút dưới để mở bot và nhận quyền chủ (chỉ dùng được một lần):<a class="big" target="_blank" href="'+r.link+'">Mở @'+r.bot+'</a>'}).withFailureHandler(function(e){o.textContent='Lỗi: '+e.message}).setupBot(document.getElementById('t').value.trim())}</script>`;
+// ---------- trang cài đặt lần đầu: chỉ chạy được một lần ----------
+const SETUP_HTML = `<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui,sans-serif;max-width:520px;margin:24px auto;padding:0 16px;color:#222}button{font:inherit;padding:12px;width:100%;background:#1a7f5a;color:#fff;border:0;border-radius:8px}#out{margin-top:16px;line-height:1.5}#qr{margin:12px auto;width:260px}a{color:#1a7f5a}code{word-break:break-all;font-size:12px;background:#f2f2f2;padding:6px;display:block}</style>
+<h2>Cài đặt Sổ tay</h2><p>Bấm nút dưới để tạo khoá. Chỉ làm được một lần, sau đó trang này tự khoá.</p>
+<button id="b">Tạo khoá kết nối</button><div id="out"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>document.getElementById('b').onclick=function(){var o=document.getElementById('out');this.disabled=true;o.textContent='Đang tạo...';google.script.run.withSuccessHandler(function(r){if(!r.ok){o.textContent=r.msg;return}
+var link='sotay://connect?c='+r.code;var q='';try{var qr=qrcode(0,'M');qr.addData(link);qr.make();q=qr.createSvgTag({cellSize:5,margin:2})}catch(e){}
+o.innerHTML='<b>1. Trên điện thoại:</b> dùng camera quét mã này, máy sẽ mở app Sổ tay và tự kết nối:<div id="qr">'+q+'</div>Không quét được thì sao chép mã dưới, mở app, bấm <i>Dán mã</i>:<code>'+r.code+'</code><p><b>2. Trên máy tính:</b> <a target="_blank" href="'+r.web+'">mở sổ trên trình duyệt</a>, rồi lưu vào dấu trang.</p><p>Đóng trang này khi xong. Mã chỉ hiện một lần.</p>'}).withFailureHandler(function(e){o.textContent='Lỗi: '+e.message}).setupApp()}</script>`;
 
-function setupBot(token) {
-  if (prop('OWNER_ID')) return { ok: false, msg: 'Đã có chủ, không cài lại được từ đây.' };
-  if (!/^\d{6,12}:[A-Za-z0-9_-]{30,}$/.test(token || '')) return { ok: false, msg: 'Token không đúng dạng.' };
-  const me = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getMe', { muteHttpExceptions: true }).getContentText());
-  if (!me.ok) return { ok: false, msg: 'Telegram không nhận token này.' };
-  const tgKey = randKey(40), claim = randKey(24);
-  PROPS.setProperties({ TG_TOKEN: token, TG_KEY: tgKey, CLAIM: claim, BOT_USER: me.result.username });
-  if (!prop('APP_KEY')) PROPS.setProperty('APP_KEY', randKey(40));
-  if (!prop('WEB_KEY')) PROPS.setProperty('WEB_KEY', randKey(40));
-  if (!prop('BANK_APPS')) PROPS.setProperty('BANK_APPS', DEFAULT_BANK_APPS);
-  if (!prop('ASK_AFTER_MIN')) PROPS.setProperty('ASK_AFTER_MIN', '30');
-  Object.values(SH).forEach(sheet);
-  const url = ScriptApp.getService().getUrl();
-  const r = tg('setWebhook', { url: url + '?k=' + tgKey, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true, max_connections: 1 });
-  if (!r.ok) return { ok: false, msg: 'Không đặt được webhook: ' + r.description };
-  ensureTrigger();
-  return { ok: true, bot: me.result.username, link: 'https://t.me/' + me.result.username + '?start=' + claim };
-}
-function ensureTrigger() {
-  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'askPending'))
-    ScriptApp.newTrigger('askPending').timeBased().everyMinutes(10).create();
-}
-// Chạy tay trong trình soạn thảo nếu cần đặt lại webhook sau khi Deploy phiên bản mới
-function resetWebhook() {
-  const url = ScriptApp.getService().getUrl();
-  Logger.log(JSON.stringify(tg('setWebhook', { url: url + '?k=' + prop('TG_KEY'), allowed_updates: ['message', 'callback_query'], max_connections: 1 })));
+function setupApp() {
+  return withLock(() => {
+    if (prop('OWNER_SET')) return { ok: false, msg: 'Đã cài rồi. Muốn tạo khoá mới thì xoá OWNER_SET trong Thuộc tính tập lệnh.' };
+    PROPS.setProperties({ APP_KEY: randKey(40), WEB_KEY: randKey(40), OWNER_SET: '1' });
+    if (!prop('BANK_APPS')) PROPS.setProperty('BANK_APPS', DEFAULT_BANK_APPS);
+    if (!prop('ASK_AFTER_MIN')) PROPS.setProperty('ASK_AFTER_MIN', '30');
+    Object.values(SH).forEach(sheet);
+    migrateSpend();
+    return { ok: true, code: appConfigCode(), web: webUrl() + '#k=' + prop('WEB_KEY') };
+  });
 }
