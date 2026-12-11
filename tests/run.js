@@ -183,3 +183,4 @@ const cases = [
 ];
 for (const [t, x, amt, nd] of cases) { const p = P(t, x); assert(p, x); assert.equal(p.amt, amt, x); if (nd) assert.equal(p.nd, nd, x); }
 console.log('TẤT CẢ ĐỀU QUA: ' + rows('GiaoDich').length + ' giao dịch, ' + rows('ThongBao').length + ' thông báo, ' + sent.length + ' lời gọi Telegram');
+module.exports = { G, props, post, ctx, sheets };
