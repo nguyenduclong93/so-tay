@@ -21,16 +21,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - name: Khoá ký
+        id: ks
         env: { KS_B64: '${{ secrets.ST_KEYSTORE_B64 }}' }
         run: |
-          test -n "$KS_B64" || { echo "Thiếu secret ST_KEYSTORE_B64"; exit 1; }
+          if [ -z "$KS_B64" ]; then echo "Chưa có secret ST_KEYSTORE_B64: chỉ kiểm biên dịch, không phát hành"; echo "ok=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sotay.jks"
+          echo "ok=1" >> "$GITHUB_OUTPUT"
+      - name: Kiểm biên dịch (chưa có khoá)
+        if: steps.ks.outputs.ok != '1'
+        run: gradle -p android assembleDebug --no-daemon
       - name: Build
+        if: steps.ks.outputs.ok == '1'
         env:
           ST_KEYSTORE: ${{ runner.temp }}/sotay.jks
           ST_PASS: ${{ secrets.ST_PASS }}
         run: gradle -p android assembleRelease -PversionCode=${{ github.run_number }} --no-daemon
       - name: Ghi bản mới vào apk/
+        if: steps.ks.outputs.ok == '1'
         env:
           NOTES: ${{ github.event.inputs.notes || github.event.head_commit.message }}
         run: |
