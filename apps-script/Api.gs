@@ -51,9 +51,14 @@ function api(b) {
       if (list.length) s.getRange(2, 1, list.length, 2).setValues(list);
       return { ok: true };
     });
-    if (act === 'pending') return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => ({ id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd: (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120) })), askAfter: +prop('ASK_AFTER_MIN') || 30 };
+    if (act === 'pending') {
+      const L = loadBrain();
+      // g = nhóm đoán từ nội dung chuyển khoản, để nút "Ghi <nhóm>" trên thông báo
+      return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
+    }
     if (act === 'resolve') return withLock(() => {
       const t = findRow(SH.TB, b.id); if (!t) return { ok: false };
+      if (!/^(moi|dahoi|khongdoc)$/.test(t.trangthai)) return { ok: false, err: 'done' };
       if (b.skip) { setCells(SH.TB, t._row, { trangthai: b.skip === 'x' ? 'khongtinh' : 'boqua' }); return { ok: true }; }
       if (!ViCore.CAT[b.c]) return { ok: false };
       const r = notiToTx(t, b.c, String(b.n || ''));

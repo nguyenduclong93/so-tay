@@ -147,6 +147,16 @@ assert.equal(rows('ThongBao').slice(-1)[0][7], 'khop');
 noti({ text: 'TK 123456789 -1,000,000 VND. ND: CK cho ban' });
 const p2 = api({ act: 'pending', key: K }).rows[0];
 assert(api({ act: 'resolve', key: K, id: p2.id, skip: 'x' }).ok); assert.equal(rows('ThongBao').slice(-1)[0][7], 'khongtinh');
+assert.equal(api({ act: 'resolve', key: K, id: p2.id, c: 'Ăn uống' }).ok, false, 'khoản đã xử lý không ghi lại');
+// xác nhận ngay trên thông báo: nút "Ghi <nhóm đoán>", sổ nhớ tên cửa hàng cho lần sau
+noti({ text: 'TK 123456789 -86,000 VND. ND: THANH TOAN QR PHUC LONG' });
+const p3 = api({ act: 'pending', key: K }).rows[0];
+assert(p3.g && G('ViCore').CAT[p3.g], 'có nhóm đoán');
+const r3 = api({ act: 'resolve', key: K, id: p3.id, c: 'Ăn uống' });
+assert(r3.ok); assert.equal(r3.row.a, -86000); assert.equal(r3.row.c, 'Ăn uống');
+noti({ text: 'TK 123456789 -55,000 VND. ND: THANH TOAN QR PHUC LONG' });
+assert.equal(api({ act: 'pending', key: K }).rows[0].g, 'Ăn uống', 'lần sau tự đoán đúng');
+api({ act: 'resolve', key: K, id: api({ act: 'pending', key: K }).rows[0].id, skip: 's' });
 
 // 7. luật riêng, xoá, dữ liệu xấu bị lọc
 const bad = api({ act: 'add', key: K, items: [{ d: '2026-12-10', a: -30000, c: 'Ăn uống', n: 'phở' }, { d: 'bad', a: 1, c: 'X' }] });
