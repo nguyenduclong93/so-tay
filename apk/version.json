@@ -1,6 +1,6 @@
 {
- "versionCode": 4,
- "versionName": "1.4",
- "sha256": "1a1ef7b2499858320766a23a03ed2e9f7c7caf9be850d7e6a9764be186db81f9",
- "notes": "Xác nhận khoản ngân hàng ngay trên thông báo"
+ "versionCode": 5,
+ "versionName": "1.5",
+ "sha256": "2d6930b33622f8418e4c7156af89c7dfe1d61fbf00ab9ecd84aa651cf9f4eb91",
+ "notes": "Đọc đúng thông báo VPBank NEO; khoản không rõ nhóm thì hỏi, không xếp vào Others"
 }
