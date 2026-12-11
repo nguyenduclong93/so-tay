@@ -24,26 +24,34 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
   // một khoản ngân hàng chưa nhập, 40 phút trước
   post({}, { t: 'noti', k: props.APP_KEY, app: 'com.vnpay.vpbankonline', ts: Date.now() - 40 * 60000, title: 'VPBank', text: 'TK 123456789 -64,000 VND. ND: THANH TOAN QR PHUC LONG' });
   // chế độ app Android: cầu nối giả lập
-  await page.addInitScript(k => { window.SoTayNative = { api: () => 'AKfyTEST1234567890abcdef', key: () => k, listen: () => setTimeout(() => window.onNativeSpeech('bún chả 55k và trà đá 5k', true), 300) }; }, props.WEB_KEY);
+  await page.addInitScript(k => { window.SoTayNative = { api: () => 'AKfyTEST1234567890abcdef', key: () => k, listen: () => setTimeout(() => window.onNativeSpeech('bún chả 55k và trà đá 5k', false), 300) }; }, props.WEB_KEY);
   await page.goto('http://site.test/so-tay/');
   await page.waitForSelector('#hero .big'); await page.waitForSelector('#pendTop .pend'); await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/sau-mo-app.png' });
-  // nói qua nút mic -> tự ghi
-  await page.click('#mic'); await page.waitForSelector('#drafts .tx'); await page.waitForTimeout(400);
+  // nói qua nút mic -> bấm "Lưu ngay" khi còn đang nhận diện
+  await page.click('#mic'); await page.waitForSelector('#lsave:not([disabled])'); await page.waitForTimeout(200);
+  await page.screenshot({ path: out + '/sau-dang-nghe.png' });
+  await page.click('#lsave'); await page.waitForSelector('#todayList .tx.new'); await page.waitForTimeout(400);
   const n = sheets.GiaoDich.rows.filter(r => r[5] === 'web').length;
   await page.screenshot({ path: out + '/sau-da-ghi.png' });
-  // trả lời khoản chờ
-  await page.fill('#pendTop .pend input', 'trà sữa với đồng nghiệp'); await page.click('#pendTop .pend [data-x=ok]'); await page.waitForTimeout(500);
+  await page.waitForTimeout(6500);
+  // trả lời khoản chờ: "Khoản khác" -> gõ -> Ghi
+  await page.click('#pendTop .pend [data-x=say]'); await page.fill('#pt', 'trà sữa với đồng nghiệp'); await page.click('#pgo'); await page.waitForTimeout(600);
   const pendLeft = await page.$$eval('#pendTop .pend', x => x.length);
-  await page.click('nav [data-v=rp]'); await page.waitForSelector('#pace svg path'); await page.waitForTimeout(300);
+  await page.click('nav [data-v=rp]'); await page.waitForSelector('#rp .hfig svg path'); await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/web-thang.png' });
+  await page.click('#cal [data-d="' + (now.getDate() - 1) + '"]'); await page.waitForSelector('#daybox .daybox');
+  await page.$eval('#daybox', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
+  await page.screenshot({ path: out + '/web-cham-ngay.png' });
+  await page.evaluate(() => scrollTo(0, 0));
   await page.click('.seg [data-mode=y]'); await page.waitForSelector('#ybars .col'); await page.waitForTimeout(200);
+  await page.click('#ybars .col:last-of-type'); await page.waitForTimeout(200);
   await page.screenshot({ path: out + '/web-nam.png' });
   await page.click('nav [data-v=tx]'); await page.waitForSelector('#txList .tx'); await page.waitForTimeout(200);
   await page.screenshot({ path: out + '/web-giaodich.png' });
-  await page.click('#txList .tx'); await page.waitForSelector('#eg .chip'); await page.waitForTimeout(400);
+  await page.click('#txList .tx'); await page.waitForSelector('#sheet .cpick'); await page.waitForTimeout(400);
   await page.screenshot({ path: out + '/web-sua.png' });
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('nav [data-v=set]'); await page.waitForTimeout(300); await page.screenshot({ path: out + '/web-caidat.png' });
   // khoá sai bị chặn
   const p2 = await b.newPage();   await p2.route('https://script.google.com/**', async r => { const res = G('doPost')({ parameter: {}, postData: { contents: r.request().postData() } }); await r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: res.text }); });
