@@ -370,17 +370,20 @@ const startDefault=()=>{const d=NOW();return (d.getFullYear()-1)+'-'+pad(d.getMo
 function setSync(busy,msg){$('sync').classList.toggle('busy',!!busy);$('sync').lastElementChild.textContent=msg}
 // Đồng bộ: lần đầu hoặc sau 12 giờ thì tải đủ 1 năm; còn lại chỉ tải 2 tháng gần nhất + khoản chờ (nhẹ, nhanh).
 // Không đổi gì thì không vẽ lại trang để khỏi giật.
-let syncing=null;
+let syncing=null,NOBOOT=Date.now()-(+localStorage.getItem('st.noboot')||0)<6*36e5;
 function sync(){return syncing||(syncing=doSync().finally(()=>syncing=null))}
 async function doSync(){
  setSync(1,'đang đồng bộ');
  const sig=()=>ROWS.length+'|'+PEND.length+'|'+JSON.stringify(ROWS.slice(-30))+JSON.stringify(PEND);
  try{const before=META?sig():'',quick=META&&FULL&&Date.now()-FULL<12*36e5;
-  if(quick){const d=NOW(),q=dkey(new Date(d.getFullYear(),d.getMonth()-1,1));
-   const [l,p]=await Promise.all([call('list',{from:q,to:'9999-12-31'}),call('pending')]);
-   ROWS=ROWS.filter(r=>r.d<q).concat(l.rows);PEND=p.rows;ASK=p.askAfter||30}
-  else{const from=FROM&&FROM<startDefault()?FROM:startDefault();const [m,l,p]=await Promise.all([call('meta'),call('list',{from,to:'9999-12-31'}),call('pending')]);
-   applyMeta(m);ROWS=l.rows;FROM=from;PEND=p.rows;ASK=p.askAfter||30;FULL=Date.now()}
+  const d=NOW(),q=dkey(new Date(d.getFullYear(),d.getMonth()-1,1)),from=quick?q:(FROM&&FROM<startDefault()?FROM:startDefault());
+  // Một lượt gọi "boot" (meta + danh sách + khoản chờ). Máy chủ cũ chưa có thì lùi về cách gọi riêng từng phần.
+  let m,l,p;
+  if(!NOBOOT)try{const j=await call('boot',{from,to:'9999-12-31'});try{localStorage.removeItem('st.noboot')}catch(_){}if(!j.meta||!j.list||!j.pending)throw new Error('old');m=j.meta;l=j.list;p=j.pending}catch(e){if(String(e.message)==='auth')throw e;NOBOOT=true;try{localStorage.setItem('st.noboot',Date.now())}catch(_){}}
+  if(!l){[m,l,p]=await Promise.all([quick?null:call('meta'),call('list',{from,to:'9999-12-31'}),call('pending')])}
+  if(m)applyMeta(m);
+  if(quick)ROWS=ROWS.filter(r=>r.d<q).concat(l.rows);else{ROWS=l.rows;FROM=from;FULL=Date.now()}
+  PEND=p.rows;ASK=p.askAfter||30
   saveCache();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));if(sig()!==before)refresh()}
  catch(e){setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
 async function ensure(from){if(FROM&&from>=FROM)return;const to=FROM?dkey(new Date(new Date(FROM+'T00:00:00').getTime()-864e5)):'9999-12-31';const j=await call('list',{from,to});const seen=new Set(ROWS.map(r=>r.id));ROWS=ROWS.concat(j.rows.filter(r=>!seen.has(r.id)));FROM=from;saveCache()}
