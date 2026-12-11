@@ -19,7 +19,13 @@ class BankListener : NotificationListenerService() {
             val ex = n.extras
             val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
             val big = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-            val text = big ?: ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+            // VPBank NEO để số tiền ở tiêu đề; một số máy gộp thông báo nên lấy thêm tiêu đề lớn và các dòng phụ
+            val titleBig = ex.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString() ?: ""
+            val lines = ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n") ?: ""
+            val sub = ex.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: ""
+            val text = listOf(if (titleBig.isNotBlank() && titleBig != title) titleBig else "",
+                big ?: ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "", lines, sub)
+                .filter { it.isNotBlank() }.distinct().joinToString("\n")
             if (title.isBlank() && text.isBlank()) return
             if (Store.isOtp("$title $text")) { Store.log(this, "Bỏ 1 tin OTP (không gửi)"); return }
             val nid = "${pkg}:${sbn.postTime}:${(title + text).hashCode()}"

@@ -101,7 +101,7 @@ function parseDate(u,now){
 }
 const FILL=/^(?:\s|het|mat|ton|la|khoang|luc|vao|,|\.|-|:)+|(?:\s|het|mat|ton|la|tien|khoang|roi|vao|,|\.|-|:)+$/g;
 function classify(note,learn){
- const n=nfc(note);if(!n)return 'Others';
+ const n=nfc(note);if(!n)return '';
  const plain=!/[^\x00-\x7f]/.test(n);
  if(learn[n]&&remap(topc(learn[n]))){const t=remap(topc(learn[n]));
   // cùng một cụm có cả thu lẫn chi (vd poker): không có từ báo thu thì nghiêng về chi
@@ -112,7 +112,8 @@ function classify(note,learn){
  const grams=[...w,...w.slice(1).map((x,i)=>w[i]+' '+x)];
  for(const g of grams){const h=learn[g];if(h){const s=Object.values(h).reduce((a,b)=>a+b,0);for(const c in h)sc[c]=(sc[c]||0)+h[c]/s*(g.includes(' ')?2:1)}}
  const b=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];
- return b?remap(b[0]):'Others';
+ // không đoán được thì để trống: app hỏi anh chọn nhóm (Others là nhóm riêng, không dùng làm "khác")
+ return b?remap(b[0]):'';
 }
 function topc(h){return Object.entries(h).sort((a,b)=>b[1]-a[1])[0][0]}
 function parseOne(text,now,learn){
@@ -127,7 +128,7 @@ function parseOne(text,now,learn){
  let nu=un(note);const st=nu.replace(FILL,'');const off=nu.indexOf(st);
  note=st?note.substr(off,st.length):'';nu=st;
  let c=classify(note,learn);
- const sign=CAT[c].pos?1:-1;
+ const sign=-1; // chỉ quản lý chi
  return {a:sign*am.v,c,n:note?note[0].toUpperCase()+note.slice(1):'',d:dt?dt.d:iso(now)};
 }
 function parseText(text,now=new Date(),learn={}){
