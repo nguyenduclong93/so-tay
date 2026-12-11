@@ -167,6 +167,10 @@ assert.equal(neo.status, 'moi');
 const pn = api({ act: 'pending', key: K }).rows.find(r => r.a === -70000);
 assert(pn); assert.equal(pn.nd, 'NGUYEN DUC LONG chuyen tien');
 api({ act: 'resolve', key: K, id: pn.id, skip: 's' }); props.PERSONAL_ACCT = savedP; props.WORK_ACCT = savedW;
+// gộp: nhiều khoản cùng số tiền thì chọn khoản nhập gần giờ thông báo nhất
+{ const tb = { luc: '2026-12-11T22:15:10' };
+  const a = { ngay: '2026-12-11', taoluc: '2026-12-11T12:00:00' }, b = { ngay: '2026-12-11', taoluc: '2026-12-11T22:20:00' }, c = { ngay: '2026-12-10', taoluc: '2026-12-11T22:16:00' };
+  assert.equal(G('nearest')([a, b, c], x => G('gapMs')(x, tb)), b); }
 assert.equal(G('parseBank')('', 'Tài khoản: ****77\nSố dư: 109,885,763 đ\nabc'), null, 'không lấy số dư làm số tiền');
 
 // 7. luật riêng, xoá, dữ liệu xấu bị lọc
