@@ -90,7 +90,7 @@ function notiToTx(tb, cat, note) {
   const p = parseBank(tb.tieude, tb.noidung) || {};
   const r = addTx([{ d: String(tb.luc).slice(0, 10), a: amt, c: cat, n: note || p.nd || '', tb: tb.id }], 'bank', tb.id)[0];
   setCells(SH.TB, tb._row, { trangthai: 'khop', giaodich: r.id });
-  if (note) learn(note, cat);
+  if (note || p.nd) learn(note || p.nd, cat); // nhớ cả tên cửa hàng trong nội dung chuyển khoản
   return r;
 }
 // gán khoản ngân hàng theo một câu nói; dùng chung cho bot và app
