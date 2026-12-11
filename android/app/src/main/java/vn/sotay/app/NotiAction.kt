@@ -42,6 +42,8 @@ class NotiAction : BroadcastReceiver() {
                     val row = j.optJSONObject("row")
                     val done = if (row != null) "Đã ghi: ${row.optString("c")}" else "Đã bỏ qua khoản này"
                     show(c, nm, id, done, "$money · $label", 5000L)
+                } else if (j?.optString("err") == "cat") {
+                    show(c, nm, id, "Chưa rõ nhóm, bấm để chọn", "$money · $label", null, open = true)
                 } else if (j?.optString("err") == "done") {
                     show(c, nm, id, "Khoản này đã được ghi rồi", money, 5000L)
                 } else {

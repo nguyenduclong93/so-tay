@@ -102,7 +102,7 @@ function parseDate(u,now){
 }
 const FILL=/^(?:\s|het|mat|ton|la|khoang|luc|vao|,|\.|-|:)+|(?:\s|het|mat|ton|la|tien|khoang|roi|vao|,|\.|-|:)+$/g;
 function classify(note,learn){
- const n=nfc(note);if(!n)return 'Others';
+ const n=nfc(note);if(!n)return '';
  const plain=!/[^\x00-\x7f]/.test(n);
  if(learn[n]&&remap(topc(learn[n]))){const t=remap(topc(learn[n]));
   // cùng một cụm có cả thu lẫn chi (vd poker): không có từ báo thu thì nghiêng về chi
@@ -113,7 +113,8 @@ function classify(note,learn){
  const grams=[...w,...w.slice(1).map((x,i)=>w[i]+' '+x)];
  for(const g of grams){const h=learn[g];if(h){const s=Object.values(h).reduce((a,b)=>a+b,0);for(const c in h)sc[c]=(sc[c]||0)+h[c]/s*(g.includes(' ')?2:1)}}
  const b=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];
- return b?remap(b[0]):'Others';
+ // không đoán được thì để trống: app hỏi anh chọn nhóm (Others là nhóm riêng, không dùng làm "khác")
+ return b?remap(b[0]):'';
 }
 function topc(h){return Object.entries(h).sort((a,b)=>b[1]-a[1])[0][0]}
 function parseOne(text,now,learn){
@@ -128,7 +129,7 @@ function parseOne(text,now,learn){
  let nu=un(note);const st=nu.replace(FILL,'');const off=nu.indexOf(st);
  note=st?note.substr(off,st.length):'';nu=st;
  let c=classify(note,learn);
- const sign=CAT[c].pos?1:-1;
+ const sign=-1; // chỉ quản lý chi
  return {a:sign*am.v,c,n:note?note[0].toUpperCase()+note.slice(1):'',d:dt?dt.d:iso(now)};
 }
 function parseText(text,now=new Date(),learn={}){
@@ -343,7 +344,8 @@ function acctMatch(acct, list) {
 
 // Bóc một thông báo biến động số dư (viết chung cho nhiều mẫu; thêm mẫu riêng khi có ảnh thật)
 function parseBank(title, text) {
-  const s = (String(title || '') + '\n' + String(text || '')).replace(/ /g, ' ');
+  // chuẩn hoá: các kiểu dấu trừ, khoảng trắng đặc biệt, ký hiệu ₫ (VPBank NEO để số tiền ở tiêu đề: "- 70,000 đ")
+  const s = (String(title || '') + '\n' + String(text || '')).replace(/[\u00a0\u2007\u2009\u202f]/g, ' ').replace(/[\u2012\u2013\u2014\u2212\ufe63\uff0d]/g, '-').replace(/₫/g, 'đ');
   const u = ViCore.un(s);
   let amt = null, m;
   const NUM = '(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,})(?:[.,]\\d{1,2})?';
@@ -359,7 +361,31 @@ function parseBank(title, text) {
   // nội dung giao dịch: phần sau ND / Noi dung
   let nd = '';
   if ((m = /(?:^|\s)(?:nd|noi dung|nội dung|content|desc)\s*[:.]\s*/i.exec(s))) nd = s.slice(m.index + m[0].length).split(/\n|\s(?:sd|so du|số dư)\b/i)[0].trim();
+  // không có nhãn ND (kiểu VPBank NEO): lấy dòng cuối không phải số tiền / tài khoản / số dư
+  if (!nd) {
+    const lines = String(text || '').split(/\n/).map(x => x.trim()).filter(x => x && !/^[+\-\u2212\u2013]?\s*[\d.,]+\s*(vnd|đ|₫|d)?$/i.test(x) && !/^(tai khoan|tài khoản|tk|so du|số dư|sd|account|balance)\b/i.test(x));
+    nd = lines.length ? lines[lines.length - 1] : '';
+  }
   return { amt: amt, acct: acct.replace(/[^\dxX*]/g, ''), nd: nd.slice(0, 200) };
+}
+
+// trạng thái ban đầu của một thông báo theo kết quả đọc
+function notiStatus(p) {
+  if (!p) return 'khongdoc';
+  const work = acctList('WORK_ACCT'), mine = acctList('PERSONAL_ACCT');
+  if (work.length && acctMatch(p.acct, work)) return 'congviec';
+  if (mine.length && p.acct && !acctMatch(p.acct, mine)) return 'congviec';
+  if (p.amt > 0) return 'tienvao'; // chỉ quản lý chi: tiền vào bỏ qua
+  return 'moi';
+}
+// đọc lại các thông báo trước đây không đọc được (sau khi bộ đọc được sửa)
+function reparseNoti() {
+  readAll(SH.TB).filter(t => t.trangthai === 'khongdoc').forEach(t => {
+    const p = parseBank(t.tieude, t.noidung); if (!p) return;
+    const st = notiStatus(p);
+    setCells(SH.TB, t._row, { sotien: p.amt, taikhoan: p.acct, trangthai: st });
+    if (st === 'moi') { t.sotien = p.amt; t.trangthai = st; matchNotiToTx(t); }
+  });
 }
 
 function handleNoti(b) {
@@ -376,13 +402,7 @@ function handleNoti(b) {
   const p = parseBank(title, text);
   const when = b.ts ? new Date(+b.ts) : new Date();
   const row = { id: uid(), luc: Utilities.formatDate(when, TZ, "yyyy-MM-dd'T'HH:mm:ss"), app: b.app, tieude: title, noidung: text, sotien: p ? p.amt : '', taikhoan: p ? p.acct : '', trangthai: 'moi', giaodich: '', msg: '' };
-  if (!p) row.trangthai = 'khongdoc';
-  else {
-    const work = acctList('WORK_ACCT'), mine = acctList('PERSONAL_ACCT');
-    if (work.length && acctMatch(p.acct, work)) row.trangthai = 'congviec';
-    else if (mine.length && p.acct && !acctMatch(p.acct, mine)) row.trangthai = 'congviec';
-    else if (p.amt > 0) row.trangthai = 'tienvao'; // chỉ quản lý chi: tiền vào bỏ qua
-  }
+  row.trangthai = notiStatus(p);
   sheet(SH.TB).appendRow(HDR.ThongBao.map(k => row[k]));
   row._row = sheet(SH.TB).getLastRow();
   if (row.trangthai === 'moi') matchNotiToTx(row);
@@ -430,6 +450,7 @@ function notiFromText(tb, text) {
   let cat, note;
   if (parsed) { cat = parsed.c; note = parsed.n; }
   else { cat = ViCore.parseText('1k ' + text, new Date(), L)[0].c; note = text.charAt(0).toUpperCase() + text.slice(1); }
+  if (!cat) return null; // không đoán được nhóm: hỏi lại anh
   return notiToTx(tb, cat, note);
 }
 // ===== API cho web app / Telegram mini app =====
@@ -457,6 +478,9 @@ function api(b) {
     }
     if (act === 'parse') { const L = loadBrain(); return { ok: true, items: ViCore.parseText(String(b.text || ''), new Date(), L) }; }
     if (act === 'add') return withLock(() => {
+      // khoản chưa có nhóm: trả lại để app hỏi anh chọn, không ghi bừa vào Others
+      const need = (b.items || []).map((t, i) => (t && !t.c && isFinite(+t.a) ? i : -1)).filter(i => i >= 0);
+      if (need.length) return { ok: false, err: 'cat', need };
       const items = (b.items || []).filter(t => t && ViCore.CAT[t.c] && /^\d{4}-\d\d-\d\d$/.test(t.d) && isFinite(+t.a)).map(t => ({ d: t.d, a: Math.round(+t.a), c: t.c, n: String(t.n || '').slice(0, 300) }));
       const rows = addTx(items, 'web', '');
       rows.forEach(r => matchTxToNoti(r));
@@ -486,6 +510,7 @@ function api(b) {
       return { ok: true };
     });
     if (act === 'pending') {
+      withLock(reparseNoti);
       const L = loadBrain();
       // g = nhóm đoán từ nội dung chuyển khoản, để nút "Ghi <nhóm>" trên thông báo
       return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
@@ -501,6 +526,7 @@ function api(b) {
     if (act === 'resolveText') return withLock(() => {
       const t = findRow(SH.TB, b.id); if (!t || (t.trangthai !== 'moi' && t.trangthai !== 'dahoi')) return { ok: false, err: 'done' };
       const r = notiFromText(t, String(b.text || '').slice(0, 300));
+      if (!r) return { ok: false, err: 'cat' };
       return { ok: true, row: pub(r) };
     });
     if (act === 'config') {

@@ -23,6 +23,9 @@ function api(b) {
     }
     if (act === 'parse') { const L = loadBrain(); return { ok: true, items: ViCore.parseText(String(b.text || ''), new Date(), L) }; }
     if (act === 'add') return withLock(() => {
+      // khoản chưa có nhóm: trả lại để app hỏi anh chọn, không ghi bừa vào Others
+      const need = (b.items || []).map((t, i) => (t && !t.c && isFinite(+t.a) ? i : -1)).filter(i => i >= 0);
+      if (need.length) return { ok: false, err: 'cat', need };
       const items = (b.items || []).filter(t => t && ViCore.CAT[t.c] && /^\d{4}-\d\d-\d\d$/.test(t.d) && isFinite(+t.a)).map(t => ({ d: t.d, a: Math.round(+t.a), c: t.c, n: String(t.n || '').slice(0, 300) }));
       const rows = addTx(items, 'web', '');
       rows.forEach(r => matchTxToNoti(r));
@@ -52,6 +55,7 @@ function api(b) {
       return { ok: true };
     });
     if (act === 'pending') {
+      withLock(reparseNoti);
       const L = loadBrain();
       // g = nhóm đoán từ nội dung chuyển khoản, để nút "Ghi <nhóm>" trên thông báo
       return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
@@ -67,6 +71,7 @@ function api(b) {
     if (act === 'resolveText') return withLock(() => {
       const t = findRow(SH.TB, b.id); if (!t || (t.trangthai !== 'moi' && t.trangthai !== 'dahoi')) return { ok: false, err: 'done' };
       const r = notiFromText(t, String(b.text || '').slice(0, 300));
+      if (!r) return { ok: false, err: 'cat' };
       return { ok: true, row: pub(r) };
     });
     if (act === 'config') {
