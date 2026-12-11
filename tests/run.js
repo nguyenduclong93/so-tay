@@ -103,6 +103,7 @@ assert(!G('doGet')({ parameter: {} }).html.includes('Tạo khoá'), 'trang cài 
 const K = props.WEB_KEY, api = b => JSON.parse(post({}, b).text);
 
 // 2. khoá sai bị chặn
+assert.equal(api({ act: 'boot' }).ok, false);
 assert.equal(api({ act: 'list' }).ok, false);
 assert.equal(api({ act: 'list', key: 'sai' + K.slice(3) }).ok, false);
 assert.equal(api({ act: 'list', key: K }).ok, true);
@@ -139,6 +140,8 @@ assert(rt.ok); assert.equal(rt.row.a, -120000); assert.equal(rt.row.b, 1);
 assert.equal(api({ act: 'resolveText', key: K, id: pend.rows[0].id, text: 'x' }).ok, false, 'không ghi hai lần');
 assert.equal(api({ act: 'pending', key: K }).rows.length, 0);
 
+{ const bt = api({ act: 'boot', key: K, from: '2026-12-01', to: '2026-12-31' });
+  assert(bt.ok && bt.meta.cats && Array.isArray(bt.list.rows) && Array.isArray(bt.pending.rows)); }
 // 6. nhập tay SAU thông báo -> tự khớp
 noti({ text: 'TK 123456789 -77,000 VND. ND: GRAB' });
 add = api({ act: 'add', key: K, items: api({ act: 'parse', key: K, text: 'grab 77k' }).items });
