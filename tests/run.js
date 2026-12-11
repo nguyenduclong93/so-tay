@@ -21,7 +21,8 @@ function mkSheet(name) {
         setNumberFormat() { }
       };
     },
-    deleteRow(r) { rows.splice(r - 1, 1); }
+    deleteRow(r) { rows.splice(r - 1, 1); },
+    deleteRows(r, n) { rows.splice(r - 1, n); }
   };
   return s;
 }
@@ -76,102 +77,85 @@ const tgMsg = (text, from = 42, extra = {}) => post({ k: props.TG_KEY }, { updat
 const tgBtn = (data, mid = 1) => post({ k: props.TG_KEY }, { update_id: upd++, callback_query: { id: 'q' + upd, from: { id: 42 }, data, message: { message_id: mid, chat: { id: 42 }, text: 'x' } } });
 const rows = n => sheets[n].rows.slice(1);
 
-// 1. trang cài đặt khi chưa có chủ
+// 0. dữ liệu cũ (Money Lover, bộ 18 nhóm + thu/vay) có sẵn trước khi cài
+const H = ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'];
+sheets.GiaoDich = mkSheet('GiaoDich'); sheets.GiaoDich.rows.push(H,
+  ['o1', '2025-01-02', -50000, 'Vợ / Người yêu', 'hoa', 'ml', '', '', ''],
+  ['o2', '2025-01-03', 30000000, 'Lương', '', 'ml', '', '', ''],
+  ['o3', '2025-01-04', -5000000, 'Cho vay', 'bạn', 'ml', '', '', ''],
+  ['o4', '2025-01-05', -90000, 'Phí & Phạt', 'phạt đi muộn', 'ml', '', '', ''],
+  ['o5', '2025-01-06', -20000000, 'Others', '', 'ml', '', '', '']);
+sheets.Hoc = mkSheet('Hoc'); sheets.Hoc.rows.push(['cum', 'nhom', 'diem'], ['hoa', 'Vợ / Người yêu', 3], ['hoa', 'Gia đình', 2], ['luong', 'Lương', 5]);
+
+// 1. cài đặt một lần
 assert(G('doGet')({ parameter: {} }).html.includes('Cài đặt Sổ tay'));
-assert.equal(G('setupBot')('bad').ok, false);
-const st = G('setupBot')('123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
-assert(st.ok, JSON.stringify(st)); assert(st.link.includes('?start='));
-assert(sent.some(s => s.method === 'setWebhook' && s.body.url.includes('?k=' + props.TG_KEY)));
-assert.equal(triggers.length, 1);
+const st = G('setupApp')();
+// dữ liệu cũ đã gộp sang 9 nhóm chi; thu và vay/nợ dời sang LuuTru
+assert.deepEqual(rows('GiaoDich').map(r => r[3]), ['Gia đình', 'Hoá đơn & Công việc', 'Others']);
+assert.deepEqual(rows('LuuTru').map(r => r[0]), ['o2', 'o3']);
+assert.deepEqual(rows('Hoc'), [['hoa', 'Gia đình', 5]]);
+sheets.GiaoDich.rows.length = 1; sheets.Hoc.rows.length = 1;
+assert(st.ok); assert(st.web.includes('?a=AKfyTEST#k=' + props.WEB_KEY));
+const cfg = JSON.parse(Buffer.from(st.code, 'base64url').toString());
+assert.equal(cfg.k, props.APP_KEY); assert.equal(cfg.w, props.WEB_KEY); assert(cfg.u.endsWith('/exec'));
+assert.equal(G('setupApp')().ok, false, 'không cài lại được');
+assert(!G('doGet')({ parameter: {} }).html.includes('Tạo khoá'), 'trang cài đặt tự khoá');
+const K = props.WEB_KEY, api = b => JSON.parse(post({}, b).text);
 
-// 2. người lạ và mã sai không nhận được quyền chủ
-tgMsg('/start sai'); assert(!props.OWNER_ID);
-post({ k: 'sai' }, { update_id: 999, message: { message_id: 1, from: { id: 7 }, chat: { id: 7, type: 'private' }, text: '/start ' + props.CLAIM } });
-assert(!props.OWNER_ID, 'webhook sai khoá không được xử lý');
-tgMsg('/start ' + props.CLAIM); assert.equal(props.OWNER_ID, '42'); assert(!props.CLAIM);
-assert.equal(G('setupBot')('123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA').ok, false, 'không cài lại khi đã có chủ');
-const n0 = sent.length; tgMsg('ăn trưa 45k', 7); assert.equal(sent.length, n0, 'người lạ bị bỏ qua');
+// 2. khoá sai bị chặn
+assert.equal(api({ act: 'list' }).ok, false);
+assert.equal(api({ act: 'list', key: 'sai' + K.slice(3) }).ok, false);
+assert.equal(api({ act: 'list', key: K }).ok, true);
 
-// 3. nhập chi tiêu
-tgMsg('ăn trưa 45k và gửi xe 5k');
-let g = rows('GiaoDich'); assert.equal(g.length, 2); assert.equal(g[0][2], -45000); assert.equal(g[0][3], 'Ăn uống');
-assert(lastSend().body.text.includes('45.000đ'));
-// gửi lặp cùng update_id thì không ghi đôi
-upd--; tgMsg('ăn trưa 45k và gửi xe 5k'); assert.equal(rows('GiaoDich').length, 2);
+// 3. ghi nhanh từ app: bóc tách rồi lưu
+const items = api({ act: 'parse', key: K, text: 'ăn trưa 45k và gửi xe 5k' }).items;
+assert.equal(items.length, 2);
+let add = api({ act: 'add', key: K, items });
+assert.equal(add.rows.length, 2); assert.equal(rows('GiaoDich')[0][2], -45000); assert.equal(rows('GiaoDich')[0][3], 'Ăn uống');
+// sửa nhóm thì nhớ
+assert(api({ act: 'update', key: K, id: add.rows[0].id, c: 'Hoá đơn & Công việc' }).ok);
+assert.equal(rows('GiaoDich')[0][3], 'Hoá đơn & Công việc');
+assert(rows('Hoc').some(r => r[0] === 'ăn trưa' && r[1] === 'Hoá đơn & Công việc'));
 
-// 4. đổi nhóm bằng nút, bot nhớ
-const id0 = g[0][0];
-tgBtn('c|' + id0 + '|' + G('CAT_NAMES()').indexOf('Công việc'));
-assert.equal(rows('GiaoDich')[0][3], 'Công việc');
-assert(rows('Hoc').some(r => r[0] === 'ăn trưa' && r[1] === 'Công việc'));
-
-// 5. thông báo ngân hàng
-const appKey = props.APP_KEY;
+// 4. thông báo ngân hàng
+const appKey = props.APP_KEY, noti = o => JSON.parse(post({}, Object.assign({ t: 'noti', k: appKey, app: 'com.vnpay.vpbankonline', title: 'VPBank' }, o)).text);
 assert.equal(JSON.parse(post({}, { t: 'noti', k: 'sai', app: 'com.vnpay.vpbankonline', text: 'x' }).text).ok, false);
-const bad = JSON.parse(post({}, { t: 'noti', k: appKey, app: 'com.vnpay.vpbankonline', title: 'VPBank', text: 'Ma OTP cua Quy khach la 123456' }).text);
-assert.equal(bad.skip, 'otp'); assert.equal((sheets.ThongBao.rows.length), 1);
-// khớp với khoản đã nhập tay (gửi xe 5k)
-let r = JSON.parse(post({}, { t: 'noti', k: appKey, app: 'com.vnpay.vpbankonline', title: 'VPBank', text: 'TK 123456789 -5,000 VND luc 11/12 12:01. SD: 1,000,000 VND. ND: GUI XE' }).text);
-assert.equal(r.status, 'moi'); assert.equal(rows('ThongBao')[0][7], 'khop');
-// không khớp: chờ rồi hỏi
-r = JSON.parse(post({}, { t: 'noti', k: appKey, app: 'com.vnpay.vpbankonline', ts: Date.now() - 40 * 60000, title: 'VPBank', text: 'TK 123456789 -120,000 VND. SD: 880,000 VND. ND: THANH TOAN QR HIGHLANDS COFFEE' }).text);
-assert.equal(rows('ThongBao')[1][7], 'moi');
-// tài khoản công việc bị bỏ
+assert.equal(noti({ text: 'Ma OTP cua Quy khach la 123456' }).skip, 'otp'); assert.equal(sheets.ThongBao.rows.length, 1);
+assert.equal(noti({ text: 'TK 123456789 -5,000 VND luc 11/12 12:01. SD: 1,000,000 VND. ND: GUI XE' }).status, 'moi');
+assert.equal(rows('ThongBao')[0][7], 'khop', 'khớp với khoản gửi xe đã nhập');
+noti({ ts: Date.now() - 40 * 60000, text: 'TK 123456789 -120,000 VND. SD: 880,000 VND. ND: THANH TOAN QR HIGHLANDS COFFEE' });
 props.WORK_ACCT = '999988887777';
-r = JSON.parse(post({}, { t: 'noti', k: appKey, app: 'com.vnpay.vpbankonline', title: 'VPBank', text: 'TK 999988887777 -2,000,000 VND. ND: chi phi' }).text);
-assert.equal(r.status, 'congviec');
-// tiền vào mặc định không hỏi
-r = JSON.parse(post({}, { t: 'noti', k: appKey, app: 'com.vnpay.vpbankonline', title: 'VPBank', text: 'TK 123456789 +3,000,000 VND. ND: luong' }).text);
-assert.equal(r.status, 'tienvao');
-// app khác bị bỏ
-r = JSON.parse(post({}, { t: 'noti', k: appKey, app: 'com.zing.zalo', text: '-5,000 VND' }).text); assert.equal(r.skip, 'app');
+assert.equal(noti({ text: 'TK 999988887777 -2,000,000 VND. ND: chi phi' }).status, 'congviec');
+assert.equal(noti({ text: 'TK 123456789 +3,000,000 VND. ND: luong' }).status, 'tienvao');
+assert.equal(JSON.parse(post({}, { t: 'noti', k: appKey, app: 'com.zing.zalo', text: '-5,000 VND' }).text).skip, 'app');
+// trùng y hệt trong 10 phút thì bỏ
+assert.equal(noti({ text: 'TK 999988887777 -2,000,000 VND. ND: chi phi' }).skip, 'dup');
 
-// hỏi (giả lập 10h sáng)
-const realNow = Date.now; Date.now = () => new Date('2026-12-11T03:00:00Z').getTime() + 3600e3 * 24 * 0;
-const RealDate = Date;
-ctx.Utilities.formatDate = (d, tz, f) => f === 'H' ? '10' : fmtDate(d, tz, f);
-Date.now = realNow;
-G('askPending')();
-const ask = lastSend(); assert(ask.body.text.includes('120.000đ'), ask.body.text); assert(ask.body.text.includes('HIGHLANDS'));
-const tbRow = rows('ThongBao')[1]; assert.equal(tbRow[7], 'dahoi');
-// gợi ý nhóm từ nội dung: Highlands -> Ăn uống
-assert(JSON.stringify(ask.body.reply_markup).includes('Ăn uống'));
-// anh trả lời tin hỏi
-tgMsg('cafe với khách', 42, { reply_to_message: { message_id: tbRow[9] } });
-const last = rows('GiaoDich').slice(-1)[0];
-assert.equal(last[2], -120000); assert.equal(last[5], 'bank'); assert.equal(rows('ThongBao')[1][7], 'khop');
+// 5. app hỏi khoản chờ, anh trả lời bằng một câu
+const pend = api({ act: 'pending', key: K });
+assert.equal(pend.rows.length, 1); assert.equal(pend.rows[0].a, -120000); assert(pend.rows[0].nd.includes('HIGHLANDS')); assert.equal(pend.askAfter, 30);
+const rt = api({ act: 'resolveText', key: K, id: pend.rows[0].id, text: 'cafe với khách' });
+assert(rt.ok); assert.equal(rt.row.a, -120000); assert.equal(rt.row.b, 1);
+assert.equal(api({ act: 'resolveText', key: K, id: pend.rows[0].id, text: 'x' }).ok, false, 'không ghi hai lần');
+assert.equal(api({ act: 'pending', key: K }).rows.length, 0);
 
-// 6. nhập tay SAU khi đã có thông báo -> tự khớp, sửa tin hỏi
-post({}, { t: 'noti', k: appKey, app: 'com.vnpay.vpbankonline', title: 'VPBank', text: 'TK 123456789 -77,000 VND. ND: GRAB' });
-tgMsg('grab 77k');
+// 6. nhập tay SAU thông báo -> tự khớp
+noti({ text: 'TK 123456789 -77,000 VND. ND: GRAB' });
+add = api({ act: 'add', key: K, items: api({ act: 'parse', key: K, text: 'grab 77k' }).items });
 assert.equal(rows('ThongBao').slice(-1)[0][7], 'khop');
+// bỏ qua / không tính
+noti({ text: 'TK 123456789 -1,000,000 VND. ND: CK cho ban' });
+const p2 = api({ act: 'pending', key: K }).rows[0];
+assert(api({ act: 'resolve', key: K, id: p2.id, skip: 'x' }).ok); assert.equal(rows('ThongBao').slice(-1)[0][7], 'khongtinh');
 
-// 7. API web
-assert.equal(G('api')({ act: 'list' }).ok, false);
-assert.equal(G('api')({ act: 'list', key: props.WEB_KEY }).ok, true);
-assert(G('api')({ act: 'list', key: props.WEB_KEY }).rows.length >= 4);
-// initData hợp lệ từ Telegram
-function initData(uid, token) {
-  const data = { auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'AAA', user: JSON.stringify({ id: uid, first_name: 'L' }) };
-  const check = Object.keys(data).sort().map(k => k + '=' + data[k]).join('\n');
-  const secret = crypto.createHmac('sha256', 'WebAppData').update(token).digest();
-  const hash = crypto.createHmac('sha256', secret).update(check).digest('hex');
-  return Object.entries(Object.assign(data, { hash })).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
-}
-assert.equal(G('api')({ act: 'meta', init: initData(42, props.TG_TOKEN) }).ok, true);
-assert.equal(G('api')({ act: 'meta', init: initData(7, props.TG_TOKEN) }).ok, false, 'user khác');
-assert.equal(G('api')({ act: 'meta', init: initData(42, '999:fake') }).ok, false, 'chữ ký sai');
-const add = G('api')({ act: 'add', key: props.WEB_KEY, items: [{ d: '2026-12-10', a: -30000, c: 'Ăn uống', n: 'phở' }, { d: 'bad', a: 1, c: 'X' }] });
-assert.equal(add.rows.length, 1);
-assert.equal(G('api')({ act: 'update', key: props.WEB_KEY, id: add.rows[0].id, c: 'Others' }).ok, true);
-assert.equal(rows('GiaoDich').slice(-1)[0][3], 'Others');
-G('api')({ act: 'setRules', key: props.WEB_KEY, rules: [['pickleball', 'Giải trí & Thể thao']] });
-tgMsg('pickleball 200k'); assert.equal(rows('GiaoDich').slice(-1)[0][3], 'Giải trí & Thể thao');
-assert(G('api')({ act: 'delete', key: props.WEB_KEY, id: add.rows[0].id }).ok);
-
-// 8. báo cáo
-tgMsg('/thang'); assert(lastSend().body.text.includes('Tháng'));
-tgMsg('/app'); assert(JSON.stringify(lastSend().body).includes('web_app'));
+// 7. luật riêng, xoá, dữ liệu xấu bị lọc
+const bad = api({ act: 'add', key: K, items: [{ d: '2026-12-10', a: -30000, c: 'Ăn uống', n: 'phở' }, { d: 'bad', a: 1, c: 'X' }] });
+assert.equal(bad.rows.length, 1);
+api({ act: 'setRules', key: K, rules: [['pickleball', 'Giải trí & Du lịch']] });
+assert.equal(api({ act: 'parse', key: K, text: 'pickleball 200k' }).items[0].c, 'Giải trí & Du lịch');
+assert(api({ act: 'delete', key: K, id: bad.rows[0].id }).ok);
+assert(api({ act: 'config', key: K, personal: '6789', work: '7777' }).ok); assert.equal(props.PERSONAL_ACCT, '6789');
+assert.equal(noti({ text: 'TK 55551111 -9,000 VND. ND: la' }).status, 'congviec', 'TK lạ không phải cá nhân thì bỏ');
 
 // 9. bóc tách nhiều mẫu thông báo
 const P = G('parseBank');
@@ -182,5 +166,6 @@ const cases = [
   ['', 'Ghi nợ 89.000 VND tại SHOPEEPAY lúc 20:10', -89000, '']
 ];
 for (const [t, x, amt, nd] of cases) { const p = P(t, x); assert(p, x); assert.equal(p.amt, amt, x); if (nd) assert.equal(p.nd, nd, x); }
-console.log('TẤT CẢ ĐỀU QUA: ' + rows('GiaoDich').length + ' giao dịch, ' + rows('ThongBao').length + ' thông báo, ' + sent.length + ' lời gọi Telegram');
+assert.equal(sent.length, 0, 'không còn gọi Telegram');
+console.log('TẤT CẢ ĐỀU QUA: ' + rows('GiaoDich').length + ' giao dịch, ' + rows('ThongBao').length + ' thông báo');
 module.exports = { G, props, post, ctx, sheets };

@@ -2,26 +2,33 @@
 // Lõi bóc tách chi tiêu tiếng Việt: thuần, không mạng, không AI.
 // Dùng chung cho Apps Script (copy vào Code.gs khi build) và web app.
 var ViCore=(function(){
+// Bộ nhóm gọn Logan chốt 11/12/2026: chỉ quản lý CHI, 9 nhóm. Không có thu, không có vay/nợ.
 const CATS=[
- ['Ăn uống','#e8251a',0],['Di chuyển','#2f6fdd',0],['Gia đình','#8a5a2b',0],['Hoá đơn & Liên lạc','#3a9bb5',0],['Mua sắm','#c4397a',0],
- ['Thời trang','#a83fa0',0],['Vợ / Người yêu','#e0457b',0],['Bạn bè & Quan hệ','#d98a1e',0],['Giải trí & Thể thao','#7b4fd6',0],
- ['Quà tặng & Hiếu hỷ','#b0662a',0],['Sức khỏe','#1f9d6b',0],['Chăm sóc cá nhân','#9b6bb3',0],['Học tập & Phát triển','#2a8f9e',0],
- ['Du lịch','#0f8fd8',0],['Công việc','#7a7f45',0],['Phí & Phạt','#55606a',0],['Others','#4b4f8a',0],['Khác','#aab3ba',0],
- ['Lương','#0b7a3b',1],['Thưởng','#2fa35a',1],['Thu nhập khác','#78b37a',1],
- ['Cho vay','#999',2],['Trả nợ','#888',2],['Rút tiền','#888',2],['Thu nợ','#3c8f68',3],['Đi vay','#6c9b80',3]];
-const CAT=Object.fromEntries(CATS.map(([n,c,i])=>[n,{c,i,pos:i===1||i===3}]));
-// gộp nhóm Money Lover cũ, khớp bộ nhóm chuẩn của dự án
-const MAP={'Love':'Vợ / Người yêu','Bạn bè & Người yêu':'Vợ / Người yêu','Quần áo':'Thời trang','Giày dép':'Thời trang','Phụ kiện':'Thời trang','Đồ dùng cá nhân':'Mua sắm',
+ ['Ăn uống','#e8251a',0],['Di chuyển','#2f6fdd',0],['Gia đình','#8a5a2b',0],['Quan hệ & Quà','#d98a1e',0],['Mua sắm','#c4397a',0],
+ ['Sức khỏe & Cá nhân','#1f9d6b',0],['Giải trí & Du lịch','#7b4fd6',0],['Hoá đơn & Công việc','#3a9bb5',0],['Others','#4b4f8a',0]];
+const CAT=Object.fromEntries(CATS.map(([n,c,i])=>[n,{c,i,pos:false}]));
+// nhóm cũ thuộc thu hoặc vay/nợ: không phải chi, bỏ khỏi sổ
+const NOT_SPEND=new Set(['Lương','Thưởng','Thu nhập khác','Thu khác','Cho vay','Trả nợ','Rút tiền','Thu nợ','Đi vay','Thu lãi','Được tặng','Bán đồ']);
+// tên nhóm cũ (bộ 18 nhóm và Money Lover) -> nhóm mới
+const REMAP={'Vợ / Người yêu':'Gia đình','Bạn bè & Quan hệ':'Quan hệ & Quà','Quà tặng & Hiếu hỷ':'Quan hệ & Quà','Thời trang':'Mua sắm',
+ 'Sức khỏe':'Sức khỏe & Cá nhân','Chăm sóc cá nhân':'Sức khỏe & Cá nhân','Giải trí & Thể thao':'Giải trí & Du lịch','Du lịch':'Giải trí & Du lịch',
+ 'Hoá đơn & Liên lạc':'Hoá đơn & Công việc','Học tập & Phát triển':'Hoá đơn & Công việc','Công việc':'Hoá đơn & Công việc','Phí & Phạt':'Hoá đơn & Công việc',
+ 'Khác':'Others','Khác (chưa rõ)':'Others'};
+// trả '' nếu là nhóm thu/vay (không phải chi)
+const remap=c=>{c=String(c||'').trim();return CAT[c]?c:NOT_SPEND.has(c)?'':(REMAP[c]||'Others')};
+// gộp nhóm Money Lover gốc
+const ML={'Love':'Vợ / Người yêu','Bạn bè & Người yêu':'Vợ / Người yêu','Quần áo':'Thời trang','Giày dép':'Thời trang','Phụ kiện':'Thời trang','Đồ dùng cá nhân':'Mua sắm',
  'Thuốc':'Sức khỏe','Khám chữa bệnh':'Sức khỏe','Thể thao':'Giải trí & Thể thao','Giải trí':'Giải trí & Thể thao','Bạn bè':'Bạn bè & Quan hệ','Networking':'Bạn bè & Quan hệ',
  'Liên lạc':'Hoá đơn & Liên lạc','Hoá đơn điện thoại':'Hoá đơn & Liên lạc','Hoá đơn nước':'Hoá đơn & Liên lạc','Hoá đơn & Tiện ích':'Hoá đơn & Liên lạc',
- 'Others':'Others','Khác (chưa rõ)':'Khác','Các chi phí khác':'Khác','Chi phí':'Khác','Tang lễ':'Quà tặng & Hiếu hỷ','Cưới hỏi':'Quà tặng & Hiếu hỷ','Quà tặng & Quyên góp':'Quà tặng & Hiếu hỷ',
+ 'Others':'Others','Các chi phí khác':'Others','Chi phí':'Others','Tang lễ':'Quà tặng & Hiếu hỷ','Cưới hỏi':'Quà tặng & Hiếu hỷ','Quà tặng & Quyên góp':'Quà tặng & Hiếu hỷ',
  'Đầu tư':'Học tập & Phát triển','Sách':'Học tập & Phát triển','Working Cost':'Công việc','Kinh doanh':'Công việc',
  'Thu lãi':'Thu nhập khác','Được tặng':'Thu nhập khác','Bán đồ':'Thu nhập khác'};
+const MAP=Object.fromEntries(Object.entries(ML).map(([k,v])=>[k,remap(v)]));
 // quy tắc mặc định, có dấu; gõ không dấu thì so bản bỏ dấu
 const RULES={
- 'Ăn uống':'ăn sáng,ăn trưa,ăn tối,ăn chiều,ăn đêm,ăn vặt,ăn,bún,phở,cơm,bánh mì,bánh,mì tôm,mì,cháo,lẩu,nướng,cafe,cà phê,cf,trà sữa,trà đá,nước,sinh tố,đồ ăn,đi chợ,siêu thị,trái cây,hoa quả,bia,nhậu,xôi,kem,bim bim,thịt,rau,happy friday,highlands,starbucks,circle k,winmart',
+ 'Ăn uống':'nhà hàng,quán,ăn sáng,ăn trưa,ăn tối,ăn chiều,ăn đêm,ăn vặt,ăn,bún,phở,cơm,bánh mì,bánh,mì tôm,mì,cháo,lẩu,nướng,cafe,cà phê,cf,trà sữa,trà đá,nước,sinh tố,đồ ăn,đi chợ,siêu thị,trái cây,hoa quả,bia,nhậu,xôi,kem,bim bim,thịt,rau,happy friday,highlands,starbucks,circle k,winmart',
  'Di chuyển':'gửi xe,đổ xăng,xăng,grab,taxi,xe ôm,xe bus,xe buýt,vé xe,thay dầu,rửa xe,sửa xe,bơm xe,epass,phí đường,vé tàu,gojek,xanh sm,thuê xe,gửi ô tô',
- 'Gia đình':'mẹ,bố,bố mẹ,gia đình,con,tiền điện,tiền nhà,thuê nhà,ông bà,kitty',
+ 'Gia đình':'học phí con,mẹ,bố,bố mẹ,gia đình,con,tiền điện,tiền nhà,thuê nhà,ông bà,kitty',
  'Hoá đơn & Liên lạc':'điện,hoá đơn,hóa đơn,internet,wifi,tiền mạng,tiền nước,gas,netflix,spotify,icloud,google one,youtube premium',
  'Hoá đơn & Liên lạc ':'nạp thẻ,thẻ cào,vina,vinaphone,viettel,mobifone,vnm,cước điện thoại,sim,4g',
  'Thời trang':'áo,quần,giày,dép,tất,mũ,kính,nhẫn,túi,balo,dây lưng',
@@ -37,20 +44,12 @@ const RULES={
  'Học tập & Phát triển':'sách,khoá học,khóa học,học,học phí,thi,ielts,gmat,udemy,coursera,tarot,bút,vở',
  'Du lịch':'du lịch,khách sạn,homestay,vé máy bay,phòng,booking,resort',
  'Công việc':'công việc,văn phòng,in ấn,photocopy,ship hồ sơ',
- 'Others':'others',
- 'Cho vay':'cho vay,cho mượn',
- 'Trả nợ':'trả nợ,trả thẻ,trả góp',
- 'Lương':'lương,nhận lương',
- 'Thưởng':'thưởng,nhuận bút,hoa hồng',
- 'Thu nhập khác ':'được cho,được tặng,được lì xì,mẹ cho,bố cho,mừng tuổi',
- 'Thu nợ':'trả nợ mình,trả tiền mình,thu nợ,trả lại mình,trả anh,trả em',
- 'Đi vay':'vay của,mượn của,đi vay,vay',
- 'Thu nhập khác  ':'bán đồ,bán lại,thanh lý,bán',
- 'Thu nhập khác':'thu nhập,tiền lãi,hoàn tiền,cashback,nhận tiền,nhận,được'};
+ 'Others':'others',};
 const nfc=s=>s.toLowerCase().normalize('NFC').trim();
-const BASE=[];for(const[c,s]of Object.entries(RULES))for(const k of s.split(','))BASE.push([nfc(k),c.trim()]);
-const PRI=['Vợ / Người yêu','Thu nợ'];
-BASE.sort((a,b)=>(PRI.includes(b[1])-PRI.includes(a[1]))||b[0].length-a[0].length);
+const BASE=[];const PRIK=new Set();
+for(const[c,s]of Object.entries(RULES)){const oc=c.trim(),nc=remap(oc);for(const k of s.split(',')){const kk=nfc(k);BASE.push([kk,nc]);if(oc==='Vợ / Người yêu')PRIK.add(kk)}}
+// từ chỉ vợ/người yêu và "trả nợ mình" thắng các từ khác trong câu (cafe với vợ -> Gia đình)
+BASE.sort((a,b)=>(PRIK.has(b[0])-PRIK.has(a[0]))||b[0].length-a[0].length);
 let RULEX=BASE.slice();
 // luật riêng của anh (sheet Luat): [[từ khoá, nhóm]], ưu tiên hơn luật mặc định, cụm dài trước
 function setCustomRules(list){const cu=(list||[]).map(([k,c])=>[nfc(String(k)),String(c).trim()]).filter(([k,c])=>k&&CAT[c]);cu.sort((a,b)=>b[0].length-a[0].length);RULEX=cu.concat(BASE)}
@@ -103,9 +102,9 @@ function parseDate(u,now){
 }
 const FILL=/^(?:\s|het|mat|ton|la|khoang|luc|vao|,|\.|-|:)+|(?:\s|het|mat|ton|la|tien|khoang|roi|vao|,|\.|-|:)+$/g;
 function classify(note,learn){
- const n=nfc(note);if(!n)return 'Khác';
+ const n=nfc(note);if(!n)return 'Others';
  const plain=!/[^\x00-\x7f]/.test(n);
- if(learn[n]){const t=topc(learn[n]);
+ if(learn[n]&&remap(topc(learn[n]))){const t=remap(topc(learn[n]));
   // cùng một cụm có cả thu lẫn chi (vd poker): không có từ báo thu thì nghiêng về chi
   if(CAT[t]?.pos&&!/(thắng|được|nhận|thu|lương|thưởng|bán|trả mình|cho mình)/.test(n)){const e=Object.entries(learn[n]).filter(([c])=>CAT[c]&&!CAT[c].pos).sort((a,b)=>b[1]-a[1])[0];if(e)return e[0]}
   return t}
@@ -114,7 +113,7 @@ function classify(note,learn){
  const grams=[...w,...w.slice(1).map((x,i)=>w[i]+' '+x)];
  for(const g of grams){const h=learn[g];if(h){const s=Object.values(h).reduce((a,b)=>a+b,0);for(const c in h)sc[c]=(sc[c]||0)+h[c]/s*(g.includes(' ')?2:1)}}
  const b=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];
- return b?b[0]:'Khác';
+ return b?remap(b[0]):'Others';
 }
 function topc(h){return Object.entries(h).sort((a,b)=>b[1]-a[1])[0][0]}
 function parseOne(text,now,learn){
@@ -143,7 +142,7 @@ function parseText(text,now=new Date(),learn={}){
  return out;
 }
 function learnInto(L,note,c,w){w=w||1;const u=nfc(note||'');if(!u||!CAT[c])return L;const add=k=>{(L[k]=L[k]||{})[c]=(L[k][c]||0)+w};add(u);const ws=u.split(/\s+/);if(ws.length>1){ws.forEach(add);ws.slice(1).forEach((x,i)=>add(ws[i]+' '+x))}return L}
-return {parseText,parseAmount,un,words2num,classify,learnInto,setCustomRules,MAP,nfc,CAT,CATS,iso};
+return {parseText,parseAmount,un,words2num,classify,learnInto,setCustomRules,MAP,REMAP,remap,nfc,CAT,CATS,iso};
 })();
 if(typeof module!=='undefined')module.exports=ViCore;
 // ===== Sổ tay: bộ não chạy trên Google Apps Script, gắn với Google Sheet của anh =====
@@ -155,6 +154,7 @@ const HDR = {
   GiaoDich: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg'],
   Hoc: ['cum', 'nhom', 'diem'],
+  LuuTru: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   Luat: ['tukhoa', 'nhom'],
   NhatKy: ['luc', 'loai', 'chitiet']
 };
@@ -253,230 +253,84 @@ function addTx(items, source, ref) {
   }
   return out;
 }
+// Chuyển dữ liệu cũ sang bộ 9 nhóm chi; khoản thu, vay/nợ dời sang tab LuuTru (không mất, không vào báo cáo). Chạy một lần.
+function migrateSpend() {
+  if (prop('MIG_SPEND')) return { ok: true, skip: true };
+  const s = sheet(SH.GD), n = s.getLastRow();
+  let moved = 0;
+  if (n > 1) {
+    const w = HDR.GiaoDich.length, vals = s.getRange(2, 1, n - 1, w).getValues(), ci = HDR.GiaoDich.indexOf('nhom');
+    const keep = [], arch = [];
+    vals.forEach(r => { const c = ViCore.remap(String(r[ci])); if (c) { r[ci] = c; keep.push(r); } else arch.push(r); });
+    if (arch.length) {
+      const a = sheet('LuuTru');
+      a.getRange(a.getLastRow() + 1, 1, arch.length, w).setValues(arch);
+    }
+    s.getRange(2, 1, n - 1, w).clearContent();
+    if (keep.length) { s.getRange(2, 1, keep.length, w).setValues(keep); s.getRange(2, 2, keep.length, 1).setNumberFormat('@'); }
+    if (arch.length) s.deleteRows(keep.length + 2, arch.length);
+    moved = arch.length;
+  }
+  const h = sheet(SH.HOC), m = h.getLastRow();
+  if (m > 1) {
+    const agg = {};
+    h.getRange(2, 1, m - 1, 3).getValues().forEach(([k, c, x]) => { const nc = ViCore.remap(String(c)); if (!k || !nc) return; const key = k + '\u0001' + nc; agg[key] = (agg[key] || 0) + (+x || 1); });
+    const rows = Object.keys(agg).map(key => { const [k, c] = key.split('\u0001'); return [k, c, agg[key]]; });
+    h.getRange(2, 1, m - 1, 3).clearContent();
+    if (rows.length) h.getRange(2, 1, rows.length, 3).setValues(rows);
+    if (m - 1 > rows.length) h.deleteRows(rows.length + 2, m - 1 - rows.length);
+  }
+  PROPS.setProperty('MIG_SPEND', '1');
+  return { ok: true, moved };
+}
 function catKind(c) { const x = ViCore.CAT[c]; return x ? x.i : 0; }
 
 // ---------- web: điểm vào ----------
+function apiId() { const m = /\/s\/([^/]+)\/exec/.exec(ScriptApp.getService().getUrl() || ''); return m ? m[1] : ''; }
+function webUrl() { return (prop('WEB_URL') || 'https://nguyenduclong93.github.io/so-tay/') + '?a=' + apiId(); }
+// Mã cấu hình cho APK: địa chỉ + khoá gửi thông báo + khoá đọc sổ
+function appConfigCode() { return Utilities.base64EncodeWebSafe(JSON.stringify({ u: ScriptApp.getService().getUrl(), k: prop('APP_KEY'), w: prop('WEB_KEY') })); }
+
 function doGet(e) {
-  const p = (e && e.parameter) || {};
-  if (!prop('OWNER_ID')) return HtmlService.createHtmlOutput(SETUP_HTML).setTitle('Cài đặt Sổ tay').addMetaTag('viewport', 'width=device-width, initial-scale=1');
-  return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">Sổ tay đã cài đặt xong. Mở bot Telegram để dùng.</p>');
+  if (!prop('OWNER_SET')) return HtmlService.createHtmlOutput(SETUP_HTML).setTitle('Cài đặt Sổ tay').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">Sổ tay đã cài đặt xong.</p>');
 }
 
 function doPost(e) {
-  const p = (e && e.parameter) || {};
   const body = (e && e.postData && e.postData.contents) || '';
-  // Telegram gọi vào kèm ?k=TG_KEY. Trả HtmlOutput (không phải ContentService) để tránh lỗi 302 khiến Telegram gửi lặp.
-  if (p.k && prop('TG_KEY') && safeEq(p.k, prop('TG_KEY'))) {
-    try { handleUpdate(JSON.parse(body)); } catch (err) { log('tg-loi', err.stack || err); }
-    return HtmlService.createHtmlOutput('ok');
-  }
   let b = {};
   try { b = JSON.parse(body); } catch (err) { return json({ ok: false }); }
   if (b.t === 'noti') {
     if (!prop('APP_KEY') || !safeEq(b.k, prop('APP_KEY'))) return json({ ok: false });
     try { return json(withLock(() => handleNoti(b))); } catch (err) { log('noti-loi', err.stack || err); return json({ ok: false }); }
   }
-  return json(api(b, p));
+  return json(api(b));
 }
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-// ---------- trang cài đặt lần đầu (chỉ dùng được khi chưa có chủ) ----------
-const SETUP_HTML = `<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui,sans-serif;max-width:520px;margin:24px auto;padding:0 16px;color:#222}input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}button{background:#1a7f5a;color:#fff;border:0;border-radius:8px}#out{margin-top:16px;line-height:1.5}a.big{display:block;text-align:center;background:#2a8bd8;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin-top:8px}</style>
-<h2>Cài đặt Sổ tay</h2><p>Dán token bot lấy từ BotFather vào đây. Token chỉ lưu trong Apps Script của anh.</p>
-<input id="t" placeholder="1234567890:AA..." autocomplete="off"><button id="b">Kết nối bot</button><div id="out"></div>
-<script>document.getElementById('b').onclick=function(){var o=document.getElementById('out');o.textContent='Đang kết nối...';google.script.run.withSuccessHandler(function(r){if(!r.ok){o.textContent=r.msg;return}o.innerHTML='Xong. Bấm nút dưới để mở bot và nhận quyền chủ (chỉ dùng được một lần):<a class="big" target="_blank" href="'+r.link+'">Mở @'+r.bot+'</a>'}).withFailureHandler(function(e){o.textContent='Lỗi: '+e.message}).setupBot(document.getElementById('t').value.trim())}</script>`;
+// ---------- trang cài đặt lần đầu: chỉ chạy được một lần ----------
+const SETUP_HTML = `<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui,sans-serif;max-width:520px;margin:24px auto;padding:0 16px;color:#222}button{font:inherit;padding:12px;width:100%;background:#1a7f5a;color:#fff;border:0;border-radius:8px}#out{margin-top:16px;line-height:1.5}#qr{margin:12px auto;width:260px}a{color:#1a7f5a}code{word-break:break-all;font-size:12px;background:#f2f2f2;padding:6px;display:block}</style>
+<h2>Cài đặt Sổ tay</h2><p>Bấm nút dưới để tạo khoá. Chỉ làm được một lần, sau đó trang này tự khoá.</p>
+<button id="b">Tạo khoá kết nối</button><div id="out"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>document.getElementById('b').onclick=function(){var o=document.getElementById('out');this.disabled=true;o.textContent='Đang tạo...';google.script.run.withSuccessHandler(function(r){if(!r.ok){o.textContent=r.msg;return}
+var link='sotay://connect?c='+r.code;var q='';try{var qr=qrcode(0,'M');qr.addData(link);qr.make();q=qr.createSvgTag({cellSize:5,margin:2})}catch(e){}
+o.innerHTML='<b>1. Trên điện thoại:</b> dùng camera quét mã này, máy sẽ mở app Sổ tay và tự kết nối:<div id="qr">'+q+'</div>Không quét được thì sao chép mã dưới, mở app, bấm <i>Dán mã</i>:<code>'+r.code+'</code><p><b>2. Trên máy tính:</b> <a target="_blank" href="'+r.web+'">mở sổ trên trình duyệt</a>, rồi lưu vào dấu trang.</p><p>Đóng trang này khi xong. Mã chỉ hiện một lần.</p>'}).withFailureHandler(function(e){o.textContent='Lỗi: '+e.message}).setupApp()}</script>`;
 
-function setupBot(token) {
-  if (prop('OWNER_ID')) return { ok: false, msg: 'Đã có chủ, không cài lại được từ đây.' };
-  if (!/^\d{6,12}:[A-Za-z0-9_-]{30,}$/.test(token || '')) return { ok: false, msg: 'Token không đúng dạng.' };
-  const me = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getMe', { muteHttpExceptions: true }).getContentText());
-  if (!me.ok) return { ok: false, msg: 'Telegram không nhận token này.' };
-  const tgKey = randKey(40), claim = randKey(24);
-  PROPS.setProperties({ TG_TOKEN: token, TG_KEY: tgKey, CLAIM: claim, BOT_USER: me.result.username });
-  if (!prop('APP_KEY')) PROPS.setProperty('APP_KEY', randKey(40));
-  if (!prop('WEB_KEY')) PROPS.setProperty('WEB_KEY', randKey(40));
-  if (!prop('BANK_APPS')) PROPS.setProperty('BANK_APPS', DEFAULT_BANK_APPS);
-  if (!prop('ASK_AFTER_MIN')) PROPS.setProperty('ASK_AFTER_MIN', '30');
-  Object.values(SH).forEach(sheet);
-  const url = ScriptApp.getService().getUrl();
-  const r = tg('setWebhook', { url: url + '?k=' + tgKey, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true, max_connections: 1 });
-  if (!r.ok) return { ok: false, msg: 'Không đặt được webhook: ' + r.description };
-  ensureTrigger();
-  return { ok: true, bot: me.result.username, link: 'https://t.me/' + me.result.username + '?start=' + claim };
-}
-function ensureTrigger() {
-  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'askPending'))
-    ScriptApp.newTrigger('askPending').timeBased().everyMinutes(10).create();
-}
-// Chạy tay trong trình soạn thảo nếu cần đặt lại webhook sau khi Deploy phiên bản mới
-function resetWebhook() {
-  const url = ScriptApp.getService().getUrl();
-  Logger.log(JSON.stringify(tg('setWebhook', { url: url + '?k=' + prop('TG_KEY'), allowed_updates: ['message', 'callback_query'], max_connections: 1 })));
-}
-// ===== Telegram bot =====
-function tok() { return prop('TG_TOKEN'); }
-function tg(method, payload) {
-  const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + tok() + '/' + method, {
-    method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true
+function setupApp() {
+  return withLock(() => {
+    if (prop('OWNER_SET')) return { ok: false, msg: 'Đã cài rồi. Muốn tạo khoá mới thì xoá OWNER_SET trong Thuộc tính tập lệnh.' };
+    PROPS.setProperties({ APP_KEY: randKey(40), WEB_KEY: randKey(40), OWNER_SET: '1' });
+    if (!prop('BANK_APPS')) PROPS.setProperty('BANK_APPS', DEFAULT_BANK_APPS);
+    if (!prop('ASK_AFTER_MIN')) PROPS.setProperty('ASK_AFTER_MIN', '30');
+    Object.values(SH).forEach(sheet);
+    migrateSpend();
+    return { ok: true, code: appConfigCode(), web: webUrl() + '#k=' + prop('WEB_KEY') };
   });
-  try { return JSON.parse(r.getContentText()); } catch (e) { return { ok: false }; }
-}
-function send(text, extra) {
-  return tg('sendMessage', Object.assign({ chat_id: prop('OWNER_ID'), text: text, parse_mode: 'HTML', disable_web_page_preview: true }, extra || {}));
-}
-function apiId() { const m = /\/s\/([^/]+)\/exec/.exec(ScriptApp.getService().getUrl() || ''); return m ? m[1] : ''; }
-function webUrl() { return (prop('WEB_URL') || 'https://nguyenduclong93.github.io/so-tay/') + '?a=' + apiId(); }
-
-const CAT_NAMES = () => ViCore.CATS.map(c => c[0]);
-
-function handleUpdate(u) {
-  if (!u || !u.update_id) return;
-  const cache = CacheService.getScriptCache();
-  if (cache.get('u' + u.update_id)) return;      // Telegram gửi lặp thì bỏ
-  cache.put('u' + u.update_id, '1', 21600);
-
-  const owner = prop('OWNER_ID');
-  if (u.callback_query) {
-    const q = u.callback_query;
-    if (!owner || String(q.from.id) !== owner) return;
-    withLock(() => onButton(q));
-    return;
-  }
-  const m = u.message;
-  if (!m || !m.from || m.chat.type !== 'private') return;
-  const text = (m.text || '').trim();
-
-  // Nhận chủ lần đầu bằng mã một lần từ trang cài đặt
-  if (!owner) {
-    const claim = prop('CLAIM');
-    if (claim && /^\/start\s+/.test(text) && safeEq(text.replace(/^\/start\s+/, ''), claim)) {
-      PROPS.setProperty('OWNER_ID', String(m.from.id));
-      PROPS.deleteProperty('CLAIM');
-      send('Xong, bot giờ chỉ nghe anh.\n\nGõ hoặc nói kiểu: <i>ăn trưa 45k</i>, <i>hôm qua đổ xăng 80 nghìn và gửi xe 5k</i>.\n/app mở báo cáo · /homnay /tuan /thang · /xoa xoá khoản vừa ghi · /cho các khoản ngân hàng chưa nhập\n\nKhoá cho app Android (dán vào app khi được hỏi):\n<code>' + appConfigCode() + '</code>');
-    }
-    return;
-  }
-  if (String(m.from.id) !== owner) return;       // người lạ: im lặng
-  if (!text) { send('Em chỉ đọc chữ. Anh nói qua Wispr rồi gửi chữ giúp em.'); return; }
-  withLock(() => onText(m, text));
-}
-
-// Mã cấu hình cho APK: địa chỉ + khoá, gói trong một chuỗi để dán một lần
-function appConfigCode() { return Utilities.base64EncodeWebSafe(JSON.stringify({ u: ScriptApp.getService().getUrl(), k: prop('APP_KEY') })); }
-
-function onText(m, text) {
-  const cmd = (/^\/(\w+)/.exec(text) || [])[1];
-  if (cmd) return onCommand(cmd.toLowerCase(), text);
-
-  // Trả lời vào tin bot hỏi về khoản ngân hàng
-  if (m.reply_to_message) {
-    const tb = readAll(SH.TB).filter(r => String(r.msg) === String(m.reply_to_message.message_id))[0];
-    if (tb) return resolveNotiByText(tb, text);
-  }
-  const L = loadBrain();
-  const items = ViCore.parseText(text, new Date(), L);
-  if (!items.length) {
-    // không có số tiền: nếu đang có đúng một khoản ngân hàng chờ hỏi thì gán luôn
-    const wait = readAll(SH.TB).filter(r => r.trangthai === 'dahoi');
-    if (wait.length === 1) return resolveNotiByText(wait[0], text);
-    send('Em chưa thấy số tiền. Thử: <i>ăn trưa 45k</i>');
-    return;
-  }
-  const rows = addTx(items, 'tele', 'm' + m.message_id);
-  rows.forEach(r => matchTxToNoti(r));
-  replyRows(rows);
-}
-
-function rowLine(r) {
-  const k = catKind(r.nhom), sign = k === 1 || k === 3 ? '+' : '−';
-  return sign + fmt(r.sotien) + ' · <b>' + esc(r.nhom) + '</b>' + (r.ghichu ? ' · ' + esc(r.ghichu) : '') + (r.ngay !== dayOf(new Date()) ? ' · ' + r.ngay.slice(8, 10) + '/' + r.ngay.slice(5, 7) : '') + (r.thongbao ? ' 🏦' : '');
-}
-function replyRows(rows) {
-  const kb = rows.map((r, i) => [
-    { text: (rows.length > 1 ? (i + 1) + '. ' : '') + 'Đổi nhóm', callback_data: 'n|' + r.id },
-    { text: 'Xoá', callback_data: 'd|' + r.id }]);
-  send(rows.map((r, i) => (rows.length > 1 ? (i + 1) + '. ' : '') + rowLine(r)).join('\n'), { reply_markup: { inline_keyboard: kb } });
-}
-function catKeyboard(prefix, id) {
-  const names = CAT_NAMES(), kb = [];
-  for (let i = 0; i < names.length; i += 3) kb.push(names.slice(i, i + 3).map((n, j) => ({ text: n, callback_data: prefix + '|' + id + '|' + (i + j) })));
-  return kb;
-}
-
-function onButton(q) {
-  const [act, id, x] = String(q.data || '').split('|');
-  const msg = q.message, edit = (text, kb) => tg('editMessageText', { chat_id: msg.chat.id, message_id: msg.message_id, text: text, parse_mode: 'HTML', reply_markup: kb ? { inline_keyboard: kb } : undefined });
-  const ack = t => tg('answerCallbackQuery', { callback_query_id: q.id, text: t || '' });
-
-  if (act === 'n') { edit(msg.text ? esc(msg.text) + '\n\nChọn nhóm:' : 'Chọn nhóm:', catKeyboard('c', id)); return ack(); }
-  if (act === 'c') {
-    const r = findRow(SH.GD, id), cat = CAT_NAMES()[+x];
-    if (!r || !cat) return ack('Không thấy khoản này');
-    const k = catKind(cat), amt = Math.abs(+r.sotien) * (k === 1 || k === 3 ? 1 : -1);
-    setCells(SH.GD, r._row, { nhom: cat, sotien: amt });
-    learn(r.ghichu, cat);
-    r.nhom = cat; r.sotien = amt; r.ngay = normDay(r.ngay);
-    edit('✓ ' + rowLine(r), [[{ text: 'Đổi nhóm', callback_data: 'n|' + id }, { text: 'Xoá', callback_data: 'd|' + id }]]);
-    return ack('Đã đổi, lần sau em nhớ');
-  }
-  if (act === 'd') {
-    const r = findRow(SH.GD, id);
-    if (r) { unlinkNoti(r); sheet(SH.GD).deleteRow(r._row); }
-    edit('<s>' + esc(msg.text || '') + '</s>\nĐã xoá.');
-    return ack('Đã xoá');
-  }
-  // các nút trên tin hỏi khoản ngân hàng
-  if (act === 'k' || act === 's' || act === 'x' || act === 'm') {
-    const tb = findRow(SH.TB, id);
-    if (!tb || (tb.trangthai !== 'dahoi' && tb.trangthai !== 'moi')) { edit(esc(msg.text || '') + '\n(đã xử lý)'); return ack(); }
-    if (act === 'm') { edit(esc(msg.text || '') + '\n\nChọn nhóm:', catKeyboard('k', id)); return ack(); }
-    if (act === 's') { setCells(SH.TB, tb._row, { trangthai: 'boqua' }); edit(esc(msg.text || '') + '\n→ Bỏ qua.'); return ack(); }
-    if (act === 'x') { setCells(SH.TB, tb._row, { trangthai: 'khongtinh' }); edit(esc(msg.text || '') + '\n→ Không tính vào chi tiêu.'); return ack(); }
-    const cat = CAT_NAMES()[+x];
-    const r = notiToTx(tb, cat, '');
-    edit('✓ ' + rowLine(r), [[{ text: 'Đổi nhóm', callback_data: 'n|' + r.id }, { text: 'Xoá', callback_data: 'd|' + r.id }]]);
-    return ack('Đã ghi');
-  }
-  ack();
-}
-
-function onCommand(cmd, text) {
-  if (cmd === 'start' || cmd === 'help') return send('Gõ hoặc nói: <i>ăn trưa 45k</i>, <i>hôm qua cafe với vợ 120k</i>, <i>nhận lương 30 triệu</i>.\n/app mở báo cáo · /homnay /tuan /thang · /xoa xoá khoản vừa ghi · /cho khoản ngân hàng chưa nhập · /khoa lấy lại mã cho app Android');
-  if (cmd === 'homnay') return send(report(dayOf(new Date()), dayOf(new Date()), 'Hôm nay'));
-  if (cmd === 'tuan') { const d = new Date(); const back = (d.getDay() + 6) % 7; const s = new Date(d.getTime() - back * 864e5); return send(report(dayOf(s), dayOf(d), 'Tuần này')); }
-  if (cmd === 'thang') { const t = dayOf(new Date()); return send(report(t.slice(0, 8) + '01', t, 'Tháng ' + (+t.slice(5, 7)))); }
-  if (cmd === 'xoa') {
-    const all = readAll(SH.GD).filter(r => r.nguon === 'tele' || r.nguon === 'web' || r.nguon === 'bank');
-    const r = all[all.length - 1];
-    if (!r) return send('Chưa có khoản nào.');
-    r.ngay = normDay(r.ngay);
-    return send('Xoá khoản này?\n' + rowLine(r), { reply_markup: { inline_keyboard: [[{ text: 'Xoá', callback_data: 'd|' + r.id }]] } });
-  }
-  if (cmd === 'cho') {
-    const w = readAll(SH.TB).filter(r => r.trangthai === 'moi' || r.trangthai === 'dahoi');
-    if (!w.length) return send('Không có khoản ngân hàng nào đang chờ.');
-    w.forEach(askOne);
-    return;
-  }
-  if (cmd === 'app') return send('Mở sổ:', { reply_markup: { inline_keyboard: [[{ text: 'Mở trong Telegram', web_app: { url: webUrl() } }], [{ text: 'Mở trên trình duyệt', url: webUrl() + '#k=' + prop('WEB_KEY') }]] } });
-  if (cmd === 'khoa') return send('Mã cho app Android:\n<code>' + appConfigCode() + '</code>');
-  send('Em không biết lệnh này. Gõ /help.');
-}
-
-function report(from, to, title) {
-  const rows = readAll(SH.GD).filter(r => { const d = normDay(r.ngay); return d >= from && d <= to; });
-  const by = {}; let chi = 0, thu = 0;
-  rows.forEach(r => { const k = catKind(r.nhom), v = Math.abs(+r.sotien); if (k === 0) { chi += v; by[r.nhom] = (by[r.nhom] || 0) + v; } else if (k === 1) thu += v; });
-  const top = Object.entries(by).sort((a, b) => b[1] - a[1]);
-  const big = (by['Gia đình'] || 0) + (by['Others'] || 0);
-  let s = '<b>' + title + '</b>: chi ' + fmt(chi) + (thu ? ' · thu ' + fmt(thu) : '');
-  if (big && big < chi) s += '\nKhông tính Gia đình & Others: ' + fmt(chi - big);
-  if (top.length) s += '\n\n' + top.map(([c, v]) => esc(c) + ': ' + fmt(v)).join('\n');
-  return s;
 }
 // ===== Thông báo ngân hàng: lưới an toàn, không tự ghi =====
 // APK gửi nguyên văn thông báo (đã lọc OTP trên máy). Ở đây: bóc số tiền, lọc tài khoản,
-// khớp với khoản anh đã nhập tay; khoản nào không khớp thì sau ASK_AFTER_MIN phút bot hỏi.
+// khớp với khoản anh đã nhập tay; khoản nào không khớp thì sau ASK_AFTER_MIN phút app trên điện thoại nhắc.
 
 const OTP_RE = /\b(otp|smart\s?otp|passcode|verification)\b|m[aã]\s*x[aá]c\s*(th[uự]c|nh[aậ]n)|m[aậ]t\s*kh[aẩ]u|kh[oô]ng\s*(chia\s*s[eẻ]|cung\s*c[aấ]p)/i;
 
@@ -527,7 +381,7 @@ function handleNoti(b) {
     const work = acctList('WORK_ACCT'), mine = acctList('PERSONAL_ACCT');
     if (work.length && acctMatch(p.acct, work)) row.trangthai = 'congviec';
     else if (mine.length && p.acct && !acctMatch(p.acct, mine)) row.trangthai = 'congviec';
-    else if (p.amt > 0 && prop('ASK_INCOMING') !== '1') row.trangthai = 'tienvao';
+    else if (p.amt > 0) row.trangthai = 'tienvao'; // chỉ quản lý chi: tiền vào bỏ qua
   }
   sheet(SH.TB).appendRow(HDR.ThongBao.map(k => row[k]));
   row._row = sheet(SH.TB).getLastRow();
@@ -553,42 +407,12 @@ function matchTxToNoti(tx) {
   setCells(SH.TB, t._row, { trangthai: 'khop', giaodich: tx.id });
   const g = findRow(SH.GD, tx.id); if (g) setCells(SH.GD, g._row, { thongbao: t.id });
   tx.thongbao = t.id;
-  if (t.msg) tg('editMessageText', { chat_id: prop('OWNER_ID'), message_id: +t.msg, text: '✓ Đã khớp: ' + fmt(amt) + (tx.ghichu ? ' · ' + tx.ghichu : ''), parse_mode: 'HTML' });
   return true;
 }
 function unlinkNoti(tx) {
   if (!tx.thongbao) return;
   const t = findRow(SH.TB, tx.thongbao);
   if (t) setCells(SH.TB, t._row, { trangthai: 'moi', giaodich: '', msg: '' });
-}
-
-function notiLine(t) {
-  const hm = String(t.luc).slice(11, 16), d = String(t.luc).slice(8, 10) + '/' + String(t.luc).slice(5, 7);
-  const p = parseBank(t.tieude, t.noidung) || {};
-  return '🏦 ' + (+t.sotien < 0 ? '−' : '+') + fmt(t.sotien) + ' lúc ' + hm + ' ' + d + (p.nd ? '\n<i>' + esc(p.nd) + '</i>' : '');
-}
-function askOne(t) {
-  const p = parseBank(t.tieude, t.noidung) || {};
-  loadBrain();
-  const guess = p.nd ? ViCore.parseText('1k ' + p.nd)[0] : null;
-  const names = CAT_NAMES(), row1 = [];
-  if (guess && guess.c !== 'Khác') row1.push({ text: guess.c, callback_data: 'k|' + t.id + '|' + names.indexOf(guess.c) });
-  row1.push({ text: 'Chọn nhóm…', callback_data: 'm|' + t.id });
-  const r = send(notiLine(t) + '\nKhoản gì anh? Trả lời tin này bằng chữ hoặc giọng.', { reply_markup: { inline_keyboard: [row1, [{ text: 'Không tính', callback_data: 'x|' + t.id }, { text: 'Bỏ qua', callback_data: 's|' + t.id }]] } });
-  if (r && r.ok) setCells(SH.TB, t._row, { trangthai: 'dahoi', msg: r.result.message_id });
-}
-// chạy mỗi 10 phút
-function askPending() {
-  if (!prop('OWNER_ID')) return;
-  const h = +Utilities.formatDate(new Date(), TZ, 'H');
-  if (h < 7 || h >= 23) return;                 // không làm phiền ban đêm
-  const wait = (+prop('ASK_AFTER_MIN') || 30) * 60000, now = Date.now();
-  withLock(() => {
-    readAll(SH.TB).filter(t => t.trangthai === 'moi').forEach(t => {
-      const at = Utilities.parseDate(String(t.luc), TZ, "yyyy-MM-dd'T'HH:mm:ss").getTime();
-      if (now - at >= wait) askOne(t);
-    });
-  });
 }
 
 function notiToTx(tb, cat, note) {
@@ -599,40 +423,24 @@ function notiToTx(tb, cat, note) {
   if (note) learn(note, cat);
   return r;
 }
-function resolveNotiByText(tb, text) {
+// gán khoản ngân hàng theo một câu nói; dùng chung cho bot và app
+function notiFromText(tb, text) {
   const L = loadBrain();
   const parsed = ViCore.parseText(text, new Date(), L)[0];
   let cat, note;
   if (parsed) { cat = parsed.c; note = parsed.n; }
   else { cat = ViCore.parseText('1k ' + text, new Date(), L)[0].c; note = text.charAt(0).toUpperCase() + text.slice(1); }
-  const r = notiToTx(tb, cat, note);
-  if (tb.msg) tg('editMessageText', { chat_id: prop('OWNER_ID'), message_id: +tb.msg, text: notiLine(tb) + '\n→ đã ghi', parse_mode: 'HTML' });
-  replyRows([r]);
+  return notiToTx(tb, cat, note);
 }
 // ===== API cho web app / Telegram mini app =====
-// Xác thực: chữ ký Telegram (initData, mở trong Telegram) hoặc WEB_KEY (mở trên trình duyệt).
+// Xác thực bằng WEB_KEY (app Android đưa vào, hoặc link mở trên máy tính).
 
-function hex(bytes) { return bytes.map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
-function verifyInit(init) {
-  if (!init || !tok() || !prop('OWNER_ID')) return false;
-  const pairs = String(init).split('&').map(kv => { const i = kv.indexOf('='); return [decodeURIComponent(kv.slice(0, i)), decodeURIComponent(kv.slice(i + 1).replace(/\+/g, '%20'))]; });
-  const hash = (pairs.find(p => p[0] === 'hash') || [])[1];
-  if (!hash) return false;
-  const check = pairs.filter(p => p[0] !== 'hash').sort((a, b) => a[0] < b[0] ? -1 : 1).map(p => p[0] + '=' + p[1]).join('\n');
-  const secret = Utilities.computeHmacSha256Signature(Utilities.newBlob(tok()).getBytes(), Utilities.newBlob('WebAppData').getBytes());
-  const sig = hex(Utilities.computeHmacSha256Signature(Utilities.newBlob(check).getBytes(), secret));
-  if (!safeEq(sig, hash)) return false;
-  const user = JSON.parse((pairs.find(p => p[0] === 'user') || [])[1] || '{}');
-  const authDate = +((pairs.find(p => p[0] === 'auth_date') || [])[1] || 0);
-  return String(user.id) === prop('OWNER_ID') && (Date.now() / 1000 - authDate) < 7 * 86400;
-}
 function authed(b) {
   if (b.key && prop('WEB_KEY') && safeEq(b.key, prop('WEB_KEY'))) return true;
-  if (b.init && verifyInit(b.init)) return true;
   return false;
 }
 
-function pub(r) { return { id: r.id, d: normDay(r.ngay), a: +r.sotien, c: r.nhom, n: r.ghichu, s: r.nguon, b: r.thongbao ? 1 : 0 }; }
+function pub(r) { return { id: r.id, d: normDay(r.ngay), a: +r.sotien, c: ViCore.remap(String(r.nhom)), n: r.ghichu, s: r.nguon, b: r.thongbao ? 1 : 0 }; }
 
 function api(b) {
   if (!authed(b)) {
@@ -642,10 +450,10 @@ function api(b) {
   }
   const act = b.act || b.api;
   try {
-    if (act === 'meta') return { ok: true, cats: ViCore.CATS, bot: prop('BOT_USER'), personal: prop('PERSONAL_ACCT'), work: prop('WORK_ACCT'), askAfter: prop('ASK_AFTER_MIN') };
+    if (act === 'meta') return { ok: true, cats: ViCore.CATS, personal: prop('PERSONAL_ACCT'), work: prop('WORK_ACCT'), askAfter: prop('ASK_AFTER_MIN') };
     if (act === 'list') {
       const from = String(b.from || '0000'), to = String(b.to || '9999');
-      return { ok: true, rows: readAll(SH.GD).map(pub).filter(r => r.d >= from && r.d <= to) };
+      return { ok: true, rows: readAll(SH.GD).map(pub).filter(r => r.c && r.d >= from && r.d <= to) };
     }
     if (act === 'parse') { const L = loadBrain(); return { ok: true, items: ViCore.parseText(String(b.text || ''), new Date(), L) }; }
     if (act === 'add') return withLock(() => {
@@ -677,13 +485,17 @@ function api(b) {
       if (list.length) s.getRange(2, 1, list.length, 2).setValues(list);
       return { ok: true };
     });
-    if (act === 'pending') return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => ({ id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd: (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120) })) };
+    if (act === 'pending') return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => ({ id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd: (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120) })), askAfter: +prop('ASK_AFTER_MIN') || 30 };
     if (act === 'resolve') return withLock(() => {
       const t = findRow(SH.TB, b.id); if (!t) return { ok: false };
       if (b.skip) { setCells(SH.TB, t._row, { trangthai: b.skip === 'x' ? 'khongtinh' : 'boqua' }); return { ok: true }; }
       if (!ViCore.CAT[b.c]) return { ok: false };
       const r = notiToTx(t, b.c, String(b.n || ''));
-      if (t.msg) tg('editMessageText', { chat_id: prop('OWNER_ID'), message_id: +t.msg, text: notiLine(t) + '\n→ đã ghi trên web', parse_mode: 'HTML' });
+      return { ok: true, row: pub(r) };
+    });
+    if (act === 'resolveText') return withLock(() => {
+      const t = findRow(SH.TB, b.id); if (!t || (t.trangthai !== 'moi' && t.trangthai !== 'dahoi')) return { ok: false, err: 'done' };
+      const r = notiFromText(t, String(b.text || '').slice(0, 300));
       return { ok: true, row: pub(r) };
     });
     if (act === 'config') {

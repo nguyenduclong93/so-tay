@@ -1,9 +1,18 @@
 package vn.sotay.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.view.inputmethod.InputMethodManager
 import android.content.ClipboardManager
-import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -19,21 +28,110 @@ import android.widget.*
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
 
-/** Một màn hình duy nhất: trạng thái, các bước cài, nhật ký ngắn. Giao diện bằng code để app thật nhẹ. */
+/**
+ * Mở app: nếu đã kết nối và đã cho phép đọc thông báo thì vào thẳng sổ (web app nạp trong WebView,
+ * sửa web là app đổi theo, không phải cài lại). Chưa xong thì hiện màn hình cài đặt.
+ */
 class MainActivity : Activity() {
+    companion object { const val WEB = "https://nguyenduclong93.github.io/so-tay/" }
     private lateinit var box: LinearLayout
     private val green = Color.parseColor("#1A7F5A")
+    private var web: WebView? = null
+    private var showSetup = false
+    private var speech: SpeechRecognizer? = null
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(28), dp(18), dp(28)) }
-        setContentView(ScrollView(this).apply { addView(box) })
-        Updater.schedule(this)
+        Updater.schedule(this); PendingWorker.schedule(this)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        if (intent?.getBooleanExtra("update", false) == true) checkUpdate(true)
+        handleIntent(intent)
     }
 
-    override fun onResume() { super.onResume(); render() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); handleIntent(i) }
+
+    private fun handleIntent(i: Intent?) {
+        // quét QR: sotay://connect?c=<mã>
+        i?.data?.takeIf { it.scheme == "sotay" }?.getQueryParameter("c")?.let {
+            if (Store.applyConfigCode(this, it)) { toast("Đã kết nối với sổ"); SendWorker.kick(this) } else toast("Mã không đúng")
+        }
+        if (i?.getBooleanExtra("update", false) == true) checkUpdate(true)
+        i?.getStringExtra("p")?.let { id -> web?.evaluateJavascript("window.openPending&&openPending(" + JSONObject.quote(id) + ")", null) }
+    }
+
+    override fun onResume() { super.onResume(); route() }
+
+    private fun ready() = Store.endpoint(this).isNotEmpty() && Store.webKey(this).isNotEmpty() && listenerOn()
+
+    private fun route() {
+        if (!ready() || showSetup) { web = null; (box.parent as? android.view.ViewGroup)?.removeView(box); setContentView(ScrollView(this).apply { addView(box) }); render(); return }
+        if (web == null) openWeb()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun openWeb() {
+        val w = WebView(this)
+        w.settings.javaScriptEnabled = true
+        w.settings.domStorageEnabled = true
+        w.settings.allowFileAccess = false
+        w.settings.allowContentAccess = false
+        w.addJavascriptInterface(Bridge(), "SoTayNative")
+        w.webViewClient = object : WebViewClient() {
+            // chỉ nạp trang của sổ; link khác mở ra trình duyệt
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.toString().startsWith(WEB)) return false
+                try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (e: Exception) { }
+                return true
+            }
+            override fun onPageFinished(v: WebView, url: String) {
+                v.requestFocus()
+                if (intent?.getStringExtra("p") == null) v.postDelayed({ getSystemService(InputMethodManager::class.java).showSoftInput(v, 0) }, 300)
+            }
+        }
+        val p = intent?.getStringExtra("p")
+        w.loadUrl(WEB + (if (p != null) "?p=" + Uri.encode(p) else ""))
+        web = w
+        setContentView(w)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { val w = web; if (w != null && w.canGoBack()) w.goBack() else @Suppress("DEPRECATION") super.onBackPressed() }
+
+    /** Cầu nối cho web: đưa khoá (không lưu trên web), nghe giọng nói, mở cài đặt app. */
+    inner class Bridge {
+        @JavascriptInterface fun api(): String = Store.apiId(this@MainActivity)
+        @JavascriptInterface fun key(): String = Store.webKey(this@MainActivity)
+        @JavascriptInterface fun listen() { runOnUiThread { startListening() } }
+        @JavascriptInterface fun openSetup() { runOnUiThread { showSetup = true; route() } }
+    }
+
+    private fun js(code: String) = web?.evaluateJavascript(code, null)
+
+    private fun startListening() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2); js("onNativeSpeechError()"); return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("Máy không có nhận dạng giọng nói, dùng mic bàn phím nhé"); js("onNativeSpeechError()"); return }
+        speech?.destroy()
+        val sr = SpeechRecognizer.createSpeechRecognizer(this); speech = sr
+        sr.setRecognitionListener(object : RecognitionListener {
+            override fun onPartialResults(b: Bundle) { b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { js("onNativeSpeech(" + JSONObject.quote(it) + ",false)") } }
+            override fun onResults(b: Bundle) { val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""; js("onNativeSpeech(" + JSONObject.quote(t) + ",true)") }
+            override fun onError(e: Int) { js("onNativeSpeechError()") }
+            override fun onReadyForSpeech(p: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(t: Int, p: Bundle?) {}
+        })
+        sr.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
+    }
+
+    override fun onDestroy() { speech?.destroy(); super.onDestroy() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun text(t: String, size: Float = 15f, bold: Boolean = false, color: Int = Color.parseColor("#1D2327")) =
@@ -57,10 +155,10 @@ class MainActivity : Activity() {
         box.addView(View(this).apply { minimumHeight = dp(12) })
 
         val configured = Store.endpoint(this).isNotEmpty()
-        step(configured, "1. Kết nối với sổ", "Trong bot Telegram gõ /khoa, sao chép mã, rồi bấm nút dưới.", "Dán mã từ bộ nhớ tạm") {
+        step(configured, "1. Kết nối với sổ", "Dùng camera quét mã QR ở trang cài đặt Apps Script. Hoặc sao chép mã ở đó rồi bấm nút dưới.", "Dán mã từ bộ nhớ tạm") {
             val clip = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-            if (Store.applyConfigCode(this, clip)) { toast("Đã kết nối"); SendWorker.kick(this) } else toast("Mã không đúng. Sao chép lại từ bot.")
-            render()
+            if (Store.applyConfigCode(this, clip)) { toast("Đã kết nối"); SendWorker.kick(this) } else toast("Mã không đúng. Sao chép lại từ trang cài đặt.")
+            route()
         }
         step(listenerOn(), "2. Cho phép đọc thông báo", "Mở cài đặt, tìm Sổ tay và bật.", "Mở cài đặt") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -92,6 +190,7 @@ class MainActivity : Activity() {
         box.addView(View(this).apply { minimumHeight = dp(16) })
         box.addView(text("Phiên bản " + Updater.current(this), 13f, color = Color.GRAY).apply { gravity = Gravity.START })
         box.addView(button("Kiểm tra cập nhật") { checkUpdate(true) })
+        if (ready()) box.addView(button("Mở sổ", true) { showSetup = false; route() })
     }
 
     private fun checkUpdate(install: Boolean) {

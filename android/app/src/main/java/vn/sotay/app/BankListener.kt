@@ -26,6 +26,7 @@ class BankListener : NotificationListenerService() {
             Store.enqueue(this, JSONObject().put("nid", nid).put("app", pkg).put("title", title).put("text", text).put("ts", sbn.postTime))
             Store.log(this, "Nhận 1 thông báo " + (Regex("[+-]\\s?[\\d.,]{4,}\\s*(VND|đ)", RegexOption.IGNORE_CASE).find(text)?.value ?: ""))
             SendWorker.kick(this)
+            PendingWorker.checkLater(this)
         } catch (e: Exception) {
             Store.log(this, "Lỗi đọc thông báo: ${e.javaClass.simpleName}")
         }

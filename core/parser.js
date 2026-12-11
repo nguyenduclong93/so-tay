@@ -1,26 +1,33 @@
 // Lõi bóc tách chi tiêu tiếng Việt: thuần, không mạng, không AI.
 // Dùng chung cho Apps Script (copy vào Code.gs khi build) và web app.
 var ViCore=(function(){
+// Bộ nhóm gọn Logan chốt 11/12/2026: chỉ quản lý CHI, 9 nhóm. Không có thu, không có vay/nợ.
 const CATS=[
- ['Ăn uống','#e8251a',0],['Di chuyển','#2f6fdd',0],['Gia đình','#8a5a2b',0],['Hoá đơn & Liên lạc','#3a9bb5',0],['Mua sắm','#c4397a',0],
- ['Thời trang','#a83fa0',0],['Vợ / Người yêu','#e0457b',0],['Bạn bè & Quan hệ','#d98a1e',0],['Giải trí & Thể thao','#7b4fd6',0],
- ['Quà tặng & Hiếu hỷ','#b0662a',0],['Sức khỏe','#1f9d6b',0],['Chăm sóc cá nhân','#9b6bb3',0],['Học tập & Phát triển','#2a8f9e',0],
- ['Du lịch','#0f8fd8',0],['Công việc','#7a7f45',0],['Phí & Phạt','#55606a',0],['Others','#4b4f8a',0],['Khác','#aab3ba',0],
- ['Lương','#0b7a3b',1],['Thưởng','#2fa35a',1],['Thu nhập khác','#78b37a',1],
- ['Cho vay','#999',2],['Trả nợ','#888',2],['Rút tiền','#888',2],['Thu nợ','#3c8f68',3],['Đi vay','#6c9b80',3]];
-const CAT=Object.fromEntries(CATS.map(([n,c,i])=>[n,{c,i,pos:i===1||i===3}]));
-// gộp nhóm Money Lover cũ, khớp bộ nhóm chuẩn của dự án
-const MAP={'Love':'Vợ / Người yêu','Bạn bè & Người yêu':'Vợ / Người yêu','Quần áo':'Thời trang','Giày dép':'Thời trang','Phụ kiện':'Thời trang','Đồ dùng cá nhân':'Mua sắm',
+ ['Ăn uống','#e8251a',0],['Di chuyển','#2f6fdd',0],['Gia đình','#8a5a2b',0],['Quan hệ & Quà','#d98a1e',0],['Mua sắm','#c4397a',0],
+ ['Sức khỏe & Cá nhân','#1f9d6b',0],['Giải trí & Du lịch','#7b4fd6',0],['Hoá đơn & Công việc','#3a9bb5',0],['Others','#4b4f8a',0]];
+const CAT=Object.fromEntries(CATS.map(([n,c,i])=>[n,{c,i,pos:false}]));
+// nhóm cũ thuộc thu hoặc vay/nợ: không phải chi, bỏ khỏi sổ
+const NOT_SPEND=new Set(['Lương','Thưởng','Thu nhập khác','Thu khác','Cho vay','Trả nợ','Rút tiền','Thu nợ','Đi vay','Thu lãi','Được tặng','Bán đồ']);
+// tên nhóm cũ (bộ 18 nhóm và Money Lover) -> nhóm mới
+const REMAP={'Vợ / Người yêu':'Gia đình','Bạn bè & Quan hệ':'Quan hệ & Quà','Quà tặng & Hiếu hỷ':'Quan hệ & Quà','Thời trang':'Mua sắm',
+ 'Sức khỏe':'Sức khỏe & Cá nhân','Chăm sóc cá nhân':'Sức khỏe & Cá nhân','Giải trí & Thể thao':'Giải trí & Du lịch','Du lịch':'Giải trí & Du lịch',
+ 'Hoá đơn & Liên lạc':'Hoá đơn & Công việc','Học tập & Phát triển':'Hoá đơn & Công việc','Công việc':'Hoá đơn & Công việc','Phí & Phạt':'Hoá đơn & Công việc',
+ 'Khác':'Others','Khác (chưa rõ)':'Others'};
+// trả '' nếu là nhóm thu/vay (không phải chi)
+const remap=c=>{c=String(c||'').trim();return CAT[c]?c:NOT_SPEND.has(c)?'':(REMAP[c]||'Others')};
+// gộp nhóm Money Lover gốc
+const ML={'Love':'Vợ / Người yêu','Bạn bè & Người yêu':'Vợ / Người yêu','Quần áo':'Thời trang','Giày dép':'Thời trang','Phụ kiện':'Thời trang','Đồ dùng cá nhân':'Mua sắm',
  'Thuốc':'Sức khỏe','Khám chữa bệnh':'Sức khỏe','Thể thao':'Giải trí & Thể thao','Giải trí':'Giải trí & Thể thao','Bạn bè':'Bạn bè & Quan hệ','Networking':'Bạn bè & Quan hệ',
  'Liên lạc':'Hoá đơn & Liên lạc','Hoá đơn điện thoại':'Hoá đơn & Liên lạc','Hoá đơn nước':'Hoá đơn & Liên lạc','Hoá đơn & Tiện ích':'Hoá đơn & Liên lạc',
- 'Others':'Others','Khác (chưa rõ)':'Khác','Các chi phí khác':'Khác','Chi phí':'Khác','Tang lễ':'Quà tặng & Hiếu hỷ','Cưới hỏi':'Quà tặng & Hiếu hỷ','Quà tặng & Quyên góp':'Quà tặng & Hiếu hỷ',
+ 'Others':'Others','Các chi phí khác':'Others','Chi phí':'Others','Tang lễ':'Quà tặng & Hiếu hỷ','Cưới hỏi':'Quà tặng & Hiếu hỷ','Quà tặng & Quyên góp':'Quà tặng & Hiếu hỷ',
  'Đầu tư':'Học tập & Phát triển','Sách':'Học tập & Phát triển','Working Cost':'Công việc','Kinh doanh':'Công việc',
  'Thu lãi':'Thu nhập khác','Được tặng':'Thu nhập khác','Bán đồ':'Thu nhập khác'};
+const MAP=Object.fromEntries(Object.entries(ML).map(([k,v])=>[k,remap(v)]));
 // quy tắc mặc định, có dấu; gõ không dấu thì so bản bỏ dấu
 const RULES={
- 'Ăn uống':'ăn sáng,ăn trưa,ăn tối,ăn chiều,ăn đêm,ăn vặt,ăn,bún,phở,cơm,bánh mì,bánh,mì tôm,mì,cháo,lẩu,nướng,cafe,cà phê,cf,trà sữa,trà đá,nước,sinh tố,đồ ăn,đi chợ,siêu thị,trái cây,hoa quả,bia,nhậu,xôi,kem,bim bim,thịt,rau,happy friday,highlands,starbucks,circle k,winmart',
+ 'Ăn uống':'nhà hàng,quán,ăn sáng,ăn trưa,ăn tối,ăn chiều,ăn đêm,ăn vặt,ăn,bún,phở,cơm,bánh mì,bánh,mì tôm,mì,cháo,lẩu,nướng,cafe,cà phê,cf,trà sữa,trà đá,nước,sinh tố,đồ ăn,đi chợ,siêu thị,trái cây,hoa quả,bia,nhậu,xôi,kem,bim bim,thịt,rau,happy friday,highlands,starbucks,circle k,winmart',
  'Di chuyển':'gửi xe,đổ xăng,xăng,grab,taxi,xe ôm,xe bus,xe buýt,vé xe,thay dầu,rửa xe,sửa xe,bơm xe,epass,phí đường,vé tàu,gojek,xanh sm,thuê xe,gửi ô tô',
- 'Gia đình':'mẹ,bố,bố mẹ,gia đình,con,tiền điện,tiền nhà,thuê nhà,ông bà,kitty',
+ 'Gia đình':'học phí con,mẹ,bố,bố mẹ,gia đình,con,tiền điện,tiền nhà,thuê nhà,ông bà,kitty',
  'Hoá đơn & Liên lạc':'điện,hoá đơn,hóa đơn,internet,wifi,tiền mạng,tiền nước,gas,netflix,spotify,icloud,google one,youtube premium',
  'Hoá đơn & Liên lạc ':'nạp thẻ,thẻ cào,vina,vinaphone,viettel,mobifone,vnm,cước điện thoại,sim,4g',
  'Thời trang':'áo,quần,giày,dép,tất,mũ,kính,nhẫn,túi,balo,dây lưng',
@@ -36,20 +43,12 @@ const RULES={
  'Học tập & Phát triển':'sách,khoá học,khóa học,học,học phí,thi,ielts,gmat,udemy,coursera,tarot,bút,vở',
  'Du lịch':'du lịch,khách sạn,homestay,vé máy bay,phòng,booking,resort',
  'Công việc':'công việc,văn phòng,in ấn,photocopy,ship hồ sơ',
- 'Others':'others',
- 'Cho vay':'cho vay,cho mượn',
- 'Trả nợ':'trả nợ,trả thẻ,trả góp',
- 'Lương':'lương,nhận lương',
- 'Thưởng':'thưởng,nhuận bút,hoa hồng',
- 'Thu nhập khác ':'được cho,được tặng,được lì xì,mẹ cho,bố cho,mừng tuổi',
- 'Thu nợ':'trả nợ mình,trả tiền mình,thu nợ,trả lại mình,trả anh,trả em',
- 'Đi vay':'vay của,mượn của,đi vay,vay',
- 'Thu nhập khác  ':'bán đồ,bán lại,thanh lý,bán',
- 'Thu nhập khác':'thu nhập,tiền lãi,hoàn tiền,cashback,nhận tiền,nhận,được'};
+ 'Others':'others',};
 const nfc=s=>s.toLowerCase().normalize('NFC').trim();
-const BASE=[];for(const[c,s]of Object.entries(RULES))for(const k of s.split(','))BASE.push([nfc(k),c.trim()]);
-const PRI=['Vợ / Người yêu','Thu nợ'];
-BASE.sort((a,b)=>(PRI.includes(b[1])-PRI.includes(a[1]))||b[0].length-a[0].length);
+const BASE=[];const PRIK=new Set();
+for(const[c,s]of Object.entries(RULES)){const oc=c.trim(),nc=remap(oc);for(const k of s.split(',')){const kk=nfc(k);BASE.push([kk,nc]);if(oc==='Vợ / Người yêu')PRIK.add(kk)}}
+// từ chỉ vợ/người yêu và "trả nợ mình" thắng các từ khác trong câu (cafe với vợ -> Gia đình)
+BASE.sort((a,b)=>(PRIK.has(b[0])-PRIK.has(a[0]))||b[0].length-a[0].length);
 let RULEX=BASE.slice();
 // luật riêng của anh (sheet Luat): [[từ khoá, nhóm]], ưu tiên hơn luật mặc định, cụm dài trước
 function setCustomRules(list){const cu=(list||[]).map(([k,c])=>[nfc(String(k)),String(c).trim()]).filter(([k,c])=>k&&CAT[c]);cu.sort((a,b)=>b[0].length-a[0].length);RULEX=cu.concat(BASE)}
@@ -102,9 +101,9 @@ function parseDate(u,now){
 }
 const FILL=/^(?:\s|het|mat|ton|la|khoang|luc|vao|,|\.|-|:)+|(?:\s|het|mat|ton|la|tien|khoang|roi|vao|,|\.|-|:)+$/g;
 function classify(note,learn){
- const n=nfc(note);if(!n)return 'Khác';
+ const n=nfc(note);if(!n)return 'Others';
  const plain=!/[^\x00-\x7f]/.test(n);
- if(learn[n]){const t=topc(learn[n]);
+ if(learn[n]&&remap(topc(learn[n]))){const t=remap(topc(learn[n]));
   // cùng một cụm có cả thu lẫn chi (vd poker): không có từ báo thu thì nghiêng về chi
   if(CAT[t]?.pos&&!/(thắng|được|nhận|thu|lương|thưởng|bán|trả mình|cho mình)/.test(n)){const e=Object.entries(learn[n]).filter(([c])=>CAT[c]&&!CAT[c].pos).sort((a,b)=>b[1]-a[1])[0];if(e)return e[0]}
   return t}
@@ -113,7 +112,7 @@ function classify(note,learn){
  const grams=[...w,...w.slice(1).map((x,i)=>w[i]+' '+x)];
  for(const g of grams){const h=learn[g];if(h){const s=Object.values(h).reduce((a,b)=>a+b,0);for(const c in h)sc[c]=(sc[c]||0)+h[c]/s*(g.includes(' ')?2:1)}}
  const b=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];
- return b?b[0]:'Khác';
+ return b?remap(b[0]):'Others';
 }
 function topc(h){return Object.entries(h).sort((a,b)=>b[1]-a[1])[0][0]}
 function parseOne(text,now,learn){
@@ -142,6 +141,6 @@ function parseText(text,now=new Date(),learn={}){
  return out;
 }
 function learnInto(L,note,c,w){w=w||1;const u=nfc(note||'');if(!u||!CAT[c])return L;const add=k=>{(L[k]=L[k]||{})[c]=(L[k][c]||0)+w};add(u);const ws=u.split(/\s+/);if(ws.length>1){ws.forEach(add);ws.slice(1).forEach((x,i)=>add(ws[i]+' '+x))}return L}
-return {parseText,parseAmount,un,words2num,classify,learnInto,setCustomRules,MAP,nfc,CAT,CATS,iso};
+return {parseText,parseAmount,un,words2num,classify,learnInto,setCustomRules,MAP,REMAP,remap,nfc,CAT,CATS,iso};
 })();
 if(typeof module!=='undefined')module.exports=ViCore;
