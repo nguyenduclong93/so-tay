@@ -336,7 +336,7 @@ function setupApp() {
 const OTP_RE = /\b(otp|smart\s?otp|passcode|verification)\b|m[aã]\s*x[aá]c\s*(th[uự]c|nh[aậ]n)|m[aậ]t\s*kh[aẩ]u|kh[oô]ng\s*(chia\s*s[eẻ]|cung\s*c[aấ]p)/i;
 
 function digits(s) { return String(s || '').replace(/\D/g, ''); }
-function acctList(k) { return prop(k).split(/[,\s]+/).map(digits).filter(x => x.length >= 3); }
+function acctList(k) { return prop(k).split(/[,\s]+/).map(digits).filter(x => x.length >= 2); } // VPBank NEO chỉ hiện 2 số cuối
 function acctMatch(acct, list) {
   const a = digits(acct); if (!a) return false;
   return list.some(x => a.endsWith(x.slice(-4)) || x.endsWith(a.slice(-4)));
