@@ -1,4 +1,5 @@
-dist/
+dist/*
+!dist/Code.gs
 *.jks
 *.keystore
 keystore*.txt

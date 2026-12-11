@@ -128,8 +128,9 @@ if(TG){TG.ready();TG.expand()}
 // --- khoá: ?a=<mã Apps Script>, #k=<khoá web> (chỉ khi mở trên trình duyệt) ---
 const qs=new URLSearchParams(location.search),hs=new URLSearchParams(location.hash.slice(1));
 if(qs.get('a'))localStorage.setItem('st.a',qs.get('a'));
-if(hs.get('k')){localStorage.setItem('st.k',hs.get('k'));history.replaceState(null,'',location.pathname+location.search)}
-const A=localStorage.getItem('st.a'),K=localStorage.getItem('st.k');
+// khoá web chỉ giữ trong phiên này (sessionStorage), không để lại lâu dài trên tên miền github.io dùng chung
+if(hs.get('k')){sessionStorage.setItem('st.k',hs.get('k'));history.replaceState(null,'',location.pathname+location.search)}
+const A=localStorage.getItem('st.a'),K=sessionStorage.getItem('st.k');
 const API=A&&/^[\w-]{20,120}$/.test(A)?'https://script.google.com/macros/s/'+A+'/exec':null;
 if(!API||(!TG&&!K)){$('login').classList.remove('hide');$('v-home').classList.add('hide');return}
 
@@ -230,7 +231,7 @@ $('rules').onclick=e=>{if(e.target.hasAttribute('data-del'))e.target.parentEleme
 $('addrule').onclick=()=>renderRules(readRules().concat([['','Ăn uống']]));
 $('saverules').onclick=async()=>{try{await call('setRules',{rules:readRules()});toast('Đã lưu luật')}catch(e){toast('Lỗi')}};
 $('savecfg').onclick=async()=>{try{await call('config',{personal:$('cpers').value,work:$('cwork').value,askAfter:$('cask').value});toast('Đã lưu')}catch(e){toast('Lỗi')}};
-$('logout').onclick=()=>{localStorage.removeItem('st.k');localStorage.removeItem('st.a');location.reload()};
+$('logout').onclick=()=>{sessionStorage.removeItem('st.k');localStorage.removeItem('st.a');location.reload()};
 
 // --- điều hướng ---
 const LOAD={home:loadMonth,year:loadYear,wait:loadWait,set:loadSet};
