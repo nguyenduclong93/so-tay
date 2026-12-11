@@ -410,11 +410,20 @@ function handleNoti(b) {
 }
 
 // khoản nhập tay cùng số tiền, cùng ngày (±1), chưa gắn thông báo nào
+// Gộp khoản nói/gõ với thông báo ngân hàng: cùng số tiền, cùng chiều, ngày lệch tối đa 1;
+// nhiều ứng viên thì chọn khoản gần giờ nhất (giờ nhập tay so với giờ thông báo). Gộp sai thì xoá/sửa khoản là tách ra.
+function gapMs(tx, tb) {
+  const tn = Date.parse(String(tb.luc)), te = Date.parse(String(tx.taoluc || ''));
+  const sameDay = String(tx.ngay).slice(0, 10) === String(tb.luc).slice(0, 10);
+  if (!isNaN(tn) && !isNaN(te) && sameDay) return Math.abs(te - tn);
+  return 864e5 + Math.abs(Date.parse(normDay(tx.ngay)) - Date.parse(String(tb.luc).slice(0, 10)));
+}
+function nearest(arr, f) { return arr.reduce((a, b) => (f(b) < f(a) ? b : a)); }
 function matchNotiToTx(tb) {
   const day = String(tb.luc).slice(0, 10), amt = +tb.sotien;
   const cands = readAll(SH.GD).filter(r => !r.thongbao && (r.nguon === 'tele' || r.nguon === 'web') && Math.abs(+r.sotien) === Math.abs(amt) && Math.sign(+r.sotien) === Math.sign(amt) && Math.abs(new Date(normDay(r.ngay)) - new Date(day)) <= 864e5);
   if (!cands.length) return false;
-  const r = cands[cands.length - 1];
+  const r = nearest(cands, x => gapMs(x, tb));
   setCells(SH.GD, r._row, { thongbao: tb.id });
   setCells(SH.TB, tb._row, { trangthai: 'khop', giaodich: r.id });
   return true;
@@ -423,7 +432,7 @@ function matchTxToNoti(tx) {
   const amt = +tx.sotien;
   const cands = readAll(SH.TB).filter(t => (t.trangthai === 'moi' || t.trangthai === 'dahoi') && +t.sotien === amt && Math.abs(new Date(String(t.luc).slice(0, 10)) - new Date(tx.ngay)) <= 864e5);
   if (!cands.length) return false;
-  const t = cands[cands.length - 1];
+  const t = nearest(cands, x => gapMs(tx, x));
   setCells(SH.TB, t._row, { trangthai: 'khop', giaodich: tx.id });
   const g = findRow(SH.GD, tx.id); if (g) setCells(SH.GD, g._row, { thongbao: t.id });
   tx.thongbao = t.id;
