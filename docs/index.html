@@ -361,13 +361,15 @@ function pendCard(w){
  <div class="hd"><span class="amt num">${w.a<0?'−':'+'}${vnd(w.a)}</span><span class="s mute num">${esc(String(w.luc).slice(11,16))} · ${esc(String(w.luc).slice(8,10))}/${esc(String(w.luc).slice(5,7))}</span></div>
  <div class="nd">${esc(w.nd)}</div>
  <div class="in"><input data-f="t" placeholder="Khoản gì? vd: cafe với khách" aria-label="Khoản này là gì">${canMic?'<button class="mini" data-mic aria-label="Nói"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>':''}</div>
+ ${w.g&&COLOR[w.g]?`<button class="btn sm pri" data-x="g" style="width:100%;margin-top:8px;justify-content:center;display:flex;align-items:center;gap:8px">Ghi nhanh: ${esc(w.g)}</button>`:''}
  <div class="row2"><button class="btn sm ghost" data-x="s">Bỏ qua</button><button class="btn sm ghost" data-x="x">Không phải chi tiêu</button><span class="sp"></span><button class="btn sm pri" data-x="ok">Ghi</button></div></div>`}
 async function pendAct(e){const b=e.target.closest('[data-x],[data-mic]');if(!b)return;const el=b.closest('[data-pid]'),id=el.dataset.pid;
  if(b.hasAttribute('data-mic'))return startMic(el.querySelector('[data-f=t]'),b);
  try{if(b.dataset.x==='ok'){const t=el.querySelector('[data-f=t]').value.trim();if(!t){toast('Nói hoặc gõ khoản gì đã');el.querySelector('[data-f=t]').focus();return}
    const r=await call('resolveText',{id,text:t});if(r.row)ROWS.push(r.row);toast('Đã ghi')}
+  else if(b.dataset.x==='g'){const w=PEND.find(p=>p.id===id);const r=await call('resolve',{id,c:w.g,n:''});if(r.row)ROWS.push(r.row);toast('Đã ghi vào '+w.g)}
   else await call('resolve',{id,skip:b.dataset.x});
-  PEND=PEND.filter(p=>p.id!==id);renderPend();renderHome()}catch(e){toast('Lỗi, thử lại')}}
+  PEND=PEND.filter(p=>p.id!==id);renderPend();renderHome()}catch(e){if(e.message==='done'){PEND=PEND.filter(p=>p.id!==id);renderPend();toast('Khoản này đã xử lý rồi')}else toast('Lỗi, thử lại')}}
 $('pendTop').onclick=pendAct;
 async function loadPend(focusId){const j=await call('pending');PEND=j.rows;ASK=j.askAfter||30;renderPend(focusId)}
 function renderPend(focusId){

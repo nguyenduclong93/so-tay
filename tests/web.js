@@ -22,7 +22,7 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
     r.fulfill({ body: fs.readFileSync(fs.existsSync(f) && fs.statSync(f).isFile() ? f : path.join(__dirname, '../docs/index.html')), contentType: 'text/html' });
   });
   // một khoản ngân hàng chưa nhập, 40 phút trước
-  post({}, { t: 'noti', k: props.APP_KEY, app: 'com.vnpay.vpbankonline', ts: Date.now() - 40 * 60000, title: 'VPBank', text: 'TK 123456789 -86,000 VND. ND: THANH TOAN QR PHUC LONG' });
+  post({}, { t: 'noti', k: props.APP_KEY, app: 'com.vnpay.vpbankonline', ts: Date.now() - 40 * 60000, title: 'VPBank', text: 'TK 123456789 -64,000 VND. ND: THANH TOAN QR PHUC LONG' });
   // chế độ app Android: cầu nối giả lập
   await page.addInitScript(k => { window.SoTayNative = { api: () => 'AKfyTEST1234567890abcdef', key: () => k, listen: () => setTimeout(() => window.onNativeSpeech('bún chả 55k và trà đá 5k', true), 300) }; }, props.WEB_KEY);
   await page.goto('http://site.test/so-tay/');
