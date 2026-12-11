@@ -16,6 +16,12 @@ function api(b) {
   }
   const act = b.act || b.api;
   try {
+    // một lượt cho lần mở app: meta + list + pending (Apps Script khởi động nguội chậm, gọi gộp nhanh hơn 3 lượt)
+    if (act === 'boot') {
+      const sub = a => api(Object.assign({}, b, { act: a }));
+      const m = sub('meta'), l = sub('list'), p = sub('pending');
+      return { ok: m.ok && l.ok && p.ok, meta: m, list: l, pending: p };
+    }
     if (act === 'meta') return { ok: true, cats: ViCore.CATS, personal: prop('PERSONAL_ACCT'), work: prop('WORK_ACCT'), askAfter: prop('ASK_AFTER_MIN') };
     if (act === 'list') {
       const from = String(b.from || '0000'), to = String(b.to || '9999');
