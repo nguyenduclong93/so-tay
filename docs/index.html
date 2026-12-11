@@ -93,6 +93,7 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .pend .amt{font-size:22px;font-weight:800}
 .pend .nd{font-size:13px;color:var(--mute);margin:2px 0 10px;overflow-wrap:anywhere}
 .pend .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pend .sp{flex:1}
+.hero .lab span:last-child{white-space:nowrap}
 .tag{font-size:11.5px;font-weight:700;color:var(--warn);display:inline-flex;gap:6px;align-items:center}
 .unread{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mute);padding:4px 4px}
 .unread span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -191,17 +192,44 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .snack .m{flex:1;font-size:14px;line-height:1.35}
 .snack button{background:none;border:0;color:var(--mint);font-weight:800;min-height:40px;padding:0 8px}
 .login{text-align:center;padding:48px 20px}
-.logo{width:72px;height:72px;border-radius:22px;background:linear-gradient(160deg,#25dc94,#0a8a58);display:grid;place-items:center;margin:0 auto 16px;color:#fff;font-weight:800;font-size:30px}
+.logo{width:72px;height:72px;margin:0 auto 16px}.logo svg,.brand svg{width:100%;height:100%;display:block}
+nav.tabs .brand{display:none}
+.splash{position:fixed;inset:0;z-index:40;background:#0d1f1a;display:grid;place-items:center;transition:opacity .3s}.splash.out{opacity:0;pointer-events:none}
+.splash svg{width:96px;height:96px}.splash .dw{stroke-dasharray:var(--l);stroke-dashoffset:var(--l);animation:dw .55s cubic-bezier(.6,0,.2,1) forwards}.splash .pp{transform-box:fill-box;transform-origin:center;animation:pp .4s .45s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes dw{to{stroke-dashoffset:0}}@keyframes pp{from{transform:scale(0)}}
+nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs>button.on svg{transform:translateY(-2px) scale(1.08)}
 .sk{background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:sk 1.2s infinite;border-radius:10px;height:14px;margin:10px 0}
 @keyframes sk{to{background-position:-200% 0}}
-@media (min-width:760px){main{max-width:900px}#rp.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-items:start}#rp.two>.wideitem{grid-column:1/-1}}
-@media (prefers-reduced-motion:reduce){.sheet,.snack{transition:none}.micbtn::before,.orb,.tx.new,.daybox{animation:none}}
+/* màn hẹp: Fold gập (khoảng 344px) */
+@media (max-width:370px){main{padding-left:10px;padding-right:10px}.card{padding:13px}.hero{padding:15px 14px 13px}.hero .lab{font-size:12px}.hero .lab span:last-child{white-space:nowrap}
+ .hleg{gap:4px 10px;font-size:10.5px}.pend{padding:12px}.pend .row2{gap:6px;flex-wrap:nowrap}.pend .row2 .btn.sm{padding:0 10px;font-size:13px;white-space:nowrap}.pend .row2 [data-x=more]{padding:0 8px}
+ .fixed{gap:8px}.top h1{font-size:23px}
+ nav.tabs{grid-template-columns:1fr 1fr 84px 1fr 1fr;padding-left:2px;padding-right:2px}nav.tabs>button{font-size:10.5px;white-space:nowrap}.micwrap{width:84px}.micbtn{width:74px;height:74px;bottom:20px}.micbtn svg{width:30px;height:30px}}
+/* màn rộng: Fold mở (khoảng 690px) và máy tính bảng: thanh bên trái, 2 cột */
+@media (min-width:600px){
+ main{max-width:1180px;margin:0 0 0 80px;padding:calc(14px + env(safe-area-inset-top)) 16px 40px}
+ nav.tabs{left:0;top:0;bottom:0;transform:none;width:80px;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:calc(16px + env(safe-area-inset-top)) 6px 16px;box-shadow:10px 0 30px -24px rgba(0,0,0,.35)}
+ nav.tabs .brand{display:block;order:-2;width:36px;height:36px;margin-bottom:4px}
+ nav.tabs>button{width:68px;min-height:60px;border-radius:16px;font-size:11px}nav.tabs>button.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+ .micwrap{order:-1;width:72px;height:104px;margin-bottom:8px}.micbtn{bottom:24px;width:64px;height:64px;border-width:0}.micbtn svg{width:30px;height:30px}.miclab{bottom:0}
+ .pend .row2{gap:6px;flex-wrap:nowrap}.pend .row2 .btn.sm{padding:0 11px;white-space:nowrap}
+ .hero .big{font-size:clamp(30px,5.4vw,46px)}.hero .lab{flex-wrap:wrap}
+ .cols,#rp.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px;align-items:start}
+ .colB{position:sticky;top:8px}
+ #rp.two>.wideitem{grid-column:auto}
+ .sheet{top:50%;bottom:auto;left:calc(50% + 40px);transform:translate(-50%,-46%) scale(.97);opacity:0;pointer-events:none;border-radius:26px;max-width:560px;max-height:86vh;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .18s}
+ .sheet.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}.grab{display:none}
+ .snack{left:calc(50% + 40px);bottom:calc(22px + env(safe-area-inset-bottom))}
+ #v-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}#v-set.hide{display:none}#v-set .top{grid-column:1/-1}
+ #v-tx{max-width:760px}
+}
+@media (prefers-reduced-motion:reduce){.sheet,.snack,.splash{transition:none}.micbtn::before,.orb,.tx.new,.daybox,.splash *{animation:none!important}.splash .dw{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
 <main>
  <section id="login" class="login hide">
-  <div class="logo">S</div>
+  <div class="logo"><svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#0d1f1a"/><g stroke-linecap="round" stroke-width="9"><path class="dw" style="--l:30" d="M30 62v-8" stroke="#2fd593"/><path class="dw" style="--l:40" d="M44 70V42" stroke="#2fd593"/><path class="dw" style="--l:50" d="M58 76V32" stroke="#fff"/><path class="dw" style="--l:40" d="M72 66V46" stroke="#2fd593"/></g><circle class="pp" cx="84" cy="34" r="5.5" fill="#2fd593"/></svg></div>
   <h1 style="margin:0 0 8px;font-size:22px">Kết nối sổ</h1>
   <p class="mute">Mở sổ bằng app Sổ tay trên điện thoại, hoặc bằng link "mở sổ trên trình duyệt" lúc cài đặt.</p>
  </section>
@@ -209,10 +237,10 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
  <section id="v-home" class="view">
   <div class="top"><div><h1>Sổ tay</h1><div class="sub"><span id="today"></span> · <span class="sync" id="sync"><i></i><span>đang đồng bộ</span></span></div></div>
    <button class="ib" id="typeBtn" aria-label="Gõ thay vì nói"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg></button></div>
-  <div id="pendTop"></div>
+  <div class="cols"><div class="colA"><div id="pendTop"></div>
   <div class="hero" id="hero"><div class="sk" style="width:40%"></div><div class="sk" style="height:40px;width:70%"></div><div class="sk" style="height:90px"></div></div>
-  <div class="fixed" id="fixed"></div>
-  <div class="card"><div class="h2"><span>Hôm nay</span><span class="num" id="todaySum"></span></div><div id="todayList"><div class="sk"></div><div class="sk"></div></div></div>
+  </div><div class="colB"><div class="fixed" id="fixed"></div>
+  <div class="card"><div class="h2"><span>Hôm nay</span><span class="num" id="todaySum"></span></div><div id="todayList"><div class="sk"></div><div class="sk"></div></div></div></div>
  </section>
 
  <section id="v-rp" class="view hide">
@@ -249,6 +277,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 </main>
 
 <nav class="tabs hide" id="nav">
+ <span class="brand"><svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#0d1f1a"/><g stroke-linecap="round" stroke-width="9"><path class="dw" style="--l:30" d="M30 62v-8" stroke="#2fd593"/><path class="dw" style="--l:40" d="M44 70V42" stroke="#2fd593"/><path class="dw" style="--l:50" d="M58 76V32" stroke="#fff"/><path class="dw" style="--l:40" d="M72 66V46" stroke="#2fd593"/></g><circle class="pp" cx="84" cy="34" r="5.5" fill="#2fd593"/></svg></span>
  <button data-v="home" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hôm nay<span class="badge hide" id="wn"></span></button>
  <button data-v="rp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Báo cáo</button>
  <span class="micwrap"><button class="micbtn" id="mic" aria-label="Nói để ghi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span class="miclab" aria-hidden="true">Nói</span></span>
@@ -263,6 +292,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 </div>
 <div class="scrim hide" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="splash hide" id="splash"><svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#0d1f1a"/><g stroke-linecap="round" stroke-width="9"><path class="dw" style="--l:30" d="M30 62v-8" stroke="#2fd593"/><path class="dw" style="--l:40" d="M44 70V42" stroke="#2fd593"/><path class="dw" style="--l:50" d="M58 76V32" stroke="#fff"/><path class="dw" style="--l:40" d="M72 66V46" stroke="#2fd593"/></g><circle class="pp" cx="84" cy="34" r="5.5" fill="#2fd593"/></svg></div>
 <div class="snack" id="snack" role="status"><span class="m" id="snackM"></span><button id="snackB"></button></div>
 
 <script>
@@ -326,11 +356,12 @@ function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if
 function applyMeta(m){META={cats:m.cats,personal:m.personal,work:m.work,askAfter:m.askAfter};CATS=m.cats;COLOR={};CATS.forEach(([n,col])=>COLOR[n]=col);$('cpers').value=m.personal||'';$('cwork').value=m.work||'';$('cask').value=m.askAfter||30}
 const startDefault=()=>{const d=NOW();return (d.getFullYear()-1)+'-'+pad(d.getMonth()+1)+'-01'};
 function setSync(busy,msg){$('sync').classList.toggle('busy',!!busy);$('sync').lastElementChild.textContent=msg}
+function hideSplash(){const s=$('splash');if(s.classList.contains('hide')||s.classList.contains('out'))return;setTimeout(()=>{s.classList.add('out');setTimeout(()=>s.classList.add('hide'),320)},Math.max(0,700-(Date.now()-T0)))}
 async function sync(){
  setSync(1,'đang đồng bộ');
  try{const from=FROM&&FROM<startDefault()?FROM:startDefault();const [m,l,p]=await Promise.all([call('meta'),call('list',{from,to:'9999-12-31'}),call('pending')]);
-  applyMeta(m);ROWS=l.rows;FROM=from;PEND=p.rows;ASK=p.askAfter||30;saveCache();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));refresh()}
- catch(e){setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
+  applyMeta(m);ROWS=l.rows;FROM=from;PEND=p.rows;ASK=p.askAfter||30;saveCache();hideSplash();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));refresh()}
+ catch(e){hideSplash();setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
 async function ensure(from){if(FROM&&from>=FROM)return;const to=FROM?dkey(new Date(new Date(FROM+'T00:00:00').getTime()-864e5)):'9999-12-31';const j=await call('list',{from,to});const seen=new Set(ROWS.map(r=>r.id));ROWS=ROWS.concat(j.rows.filter(r=>!seen.has(r.id)));FROM=from;saveCache()}
 const inM=k=>ROWS.filter(r=>r.d.startsWith(k));
 function agg(k){const o={};for(const r of inM(k))o[r.c]=(o[r.c]||0)+Math.abs(r.a);return o}
@@ -487,11 +518,11 @@ function catRows(k,o,f,n,isCur){
   return `<button class="cat" data-cat="${esc(c)}">${ico(c)}<span class="nm">${esc(c)}</span><span class="v num">${vnd(v)}</span><span class="track ${over?'over':''}"><span style="width:${v/mx*100}%;background:${COLOR[c]}"></span>${a?`<em style="left:calc(${Math.min(100,a/mx*100)}% - 1px)"></em>`:''}</span></button>`}).join('')||'<div class="empty">Chưa có khoản sinh hoạt nào.</div>'}
 function renderMonth(){
  const k=per,o=agg(k),n=elapsed(k),isCur=k===CURM(),dl=daily(k),f=isCur?dim(k)/Math.max(n,1):1;
- let h=`<div class="hero wideitem">${heroHTML(k)}</div>`;
+ let h=`<div><div class="hero wideitem">${heroHTML(k)}</div>`;
  h+=`<div class="card"><div class="h2"><span>Theo nhóm</span><small>chạm để xem 12 tháng</small></div><div class="keyrow"><span><i></i>mức thường (TB 6 tháng)</span><span><b class="o"></b>đang cao hơn thường lệ</span></div>${catRows(k,o,f,n,isCur)}
  <div class="h2" style="margin:16px 0 4px"><span>Ngoài sinh hoạt</span></div>
  ${FIXED.map(c=>`<button class="cat" data-cat="${c}">${ico(c)}<span class="nm">${c}</span><span class="v num">${c==='Others'?oMoney(o[c]||0):vnd(o[c]||0)}</span><span class="track"><span style="width:${c==='Others'&&!showO?0:Math.min(100,(o[c]||0)/Math.max(o['Gia đình']||0,showO?o['Others']||0:0,1)*100)}%;background:var(--ghost)"></span></span></button>`).join('')}</div>`;
- h+=`<div class="card"><div class="h2"><span>Lịch chi sinh hoạt</span><small>chạm một ngày để xem</small></div><div class="cal" id="cal"></div><div id="daybox"></div></div>`;
+ h+=`</div><div class="colB"><div class="card"><div class="h2"><span>Lịch chi sinh hoạt</span><small>chạm một ngày để xem</small></div><div class="cal" id="cal"></div><div id="daybox"></div></div></div>`;
  $('rp').className='two';$('rp').innerHTML=h;
  drawPace($('rp').querySelector('.hfig'),k,n);drawCal(k,dl,n);
 }
@@ -511,16 +542,16 @@ function renderYear(){
  const L=os.map(lifeSum),G=os.map(o=>o['Gia đình']||0),O=os.map(o=>o['Others']||0),T=L.reduce((a,b)=>a+b,0);
  const py=String(+Y-1),pL=ms.reduce((a,k)=>a+lifeSum(agg(py+k.slice(4))),0),d=pL?(T-pL)/pL:null;
  const months=Math.max(1,ms.length-(ms.at(-1)===cm?1-NOW().getDate()/dim(cm):0));
- let h=`<div class="hero wideitem"><div class="lab"><span>Chi sinh hoạt năm ${Y}${ms.at(-1)===cm?' đến nay':''}</span><span>TB ${vnd(Math.round(T/months/1e4)*1e4)}/tháng</span></div><div class="big num">${money(T)}<small>đ</small></div>
+ let h=`<div><div class="hero wideitem"><div class="lab"><span>Chi sinh hoạt năm ${Y}${ms.at(-1)===cm?' đến nay':''}</span><span>TB ${vnd(Math.round(T/months/1e4)*1e4)}/tháng</span></div><div class="big num">${money(T)}<small>đ</small></div>
  <div class="cmp">${d!==null?`<span class="pill ${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(Math.round(d*100))}%</span><span>so với cùng kỳ ${py}</span>`:''}</div></div>`;
  const stack=showO?[['Sinh hoạt',L,'var(--s1)'],['Gia đình',G,'var(--s2)'],['Others',O,'var(--s3)']]:[['Sinh hoạt',L,'var(--s1)'],['Gia đình',G,'var(--s2)']];
  const mx=Math.max(...ms.map((_,i)=>stack.reduce((a,s)=>a+s[1][i],0)),1),avgL=T/months;
  h+=`<div class="card"><div class="h2"><span>Từng tháng</span><small>chạm một cột để xem</small></div><div class="bars" id="ybars">${ms.map((k,i)=>`<button class="col ${selCol!==null&&selCol!==i?'dim':''}" data-i="${i}" aria-label="Tháng ${i+1}">${stack.slice().reverse().map(s=>`<span style="height:${s[1][i]/mx*100}%;background:${s[2]}"></span>`).join('')}</button>`).join('')}<div class="avgl" style="bottom:${avgL/mx*100}%"><em>TB sinh hoạt</em></div></div>
  <div class="mlab">${ms.map((_,i)=>`<span>${i+1}</span>`).join('')}</div>
- <div class="legend">${stack.map(s=>`<span><i style="background:${s[2]}"></i>${s[0]}</span>`).join('')}</div><div id="ybox"></div></div>`;
+ <div class="legend">${stack.map(s=>`<span><i style="background:${s[2]}"></i>${s[0]}</span>`).join('')}</div><div id="ybox"></div></div></div>`;
  const yc={};os.forEach(o=>{for(const c in o)yc[c]=(yc[c]||0)+o[c]});const pc={};ms.forEach(k=>{const o=agg(py+k.slice(4));for(const c in o)pc[c]=(pc[c]||0)+o[c]});
  const rows=CATS.map(c=>c[0]).filter(c=>life(c)&&yc[c]).sort((a,b)=>yc[b]-yc[a]),m2=Math.max(...rows.map(c=>Math.max(yc[c],pc[c]||0)),1);
- h+=`<div class="card"><div class="h2"><span>Nhóm trong năm</span><small>vạch đen = cùng kỳ ${py}</small></div>${rows.map(c=>`<button class="cat" data-cat="${esc(c)}">${ico(c)}<span class="nm">${esc(c)} <span class="s mute">${T?Math.round(yc[c]/T*100):0}%</span></span><span class="v num">${vnd(yc[c])}</span><span class="track ${pc[c]&&yc[c]>pc[c]*1.2?'over':''}"><span style="width:${yc[c]/m2*100}%;background:${COLOR[c]}"></span>${pc[c]?`<em style="left:calc(${pc[c]/m2*100}% - 1px)"></em>`:''}</span></button>`).join('')||'<div class="empty">Chưa có dữ liệu.</div>'}</div>`;
+ h+=`<div class="colB"><div class="card"><div class="h2"><span>Nhóm trong năm</span><small>vạch đen = cùng kỳ ${py}</small></div>${rows.map(c=>`<button class="cat" data-cat="${esc(c)}">${ico(c)}<span class="nm">${esc(c)} <span class="s mute">${T?Math.round(yc[c]/T*100):0}%</span></span><span class="v num">${vnd(yc[c])}</span><span class="track ${pc[c]&&yc[c]>pc[c]*1.2?'over':''}"><span style="width:${yc[c]/m2*100}%;background:${COLOR[c]}"></span>${pc[c]?`<em style="left:calc(${pc[c]/m2*100}% - 1px)"></em>`:''}</span></button>`).join('')||'<div class="empty">Chưa có dữ liệu.</div>'}</div></div>`;
  $('rp').className='two';$('rp').innerHTML=h;
  const yb=()=>{if(selCol===null){$('ybox').innerHTML='';return}const i=selCol,o=os[i],lr=CATS.map(c=>c[0]).filter(c=>life(c)&&o[c]).sort((a,b)=>o[b]-o[a]);
   $('ybox').innerHTML=`<div class="daybox"><div class="dh"><span>Tháng ${i+1}</span><span class="num">${vnd(L[i])}</span></div><div class="mini">${lr.map(c=>`<span style="flex:${o[c]};background:${COLOR[c]}" title="${esc(c)}"></span>`).join('')}</div>${lr.slice(0,5).map(c=>`<div class="tx" style="padding:6px 0">${ico(c)}<span class="t"><b>${esc(c)}</b></span><span class="a num">${vnd(o[c])}</span></div>`).join('')}<button class="btn ghost wide" data-goto="${ms[i]}" style="margin-top:8px">Mở tháng ${i+1}</button></div>`};
@@ -591,13 +622,13 @@ if(NAT&&NAT.openSetup){$('appset').classList.remove('hide');$('appset').onclick=
 $('logout').onclick=()=>{localStorage.removeItem('st.k');localStorage.removeItem('st.a');localStorage.removeItem(CK);location.reload()};
 
 // ---------- điều hướng ----------
-let view='home';
-function show(v){view=v;document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+v));document.querySelectorAll('nav.tabs>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));refresh();if(v==='set')loadSet().catch(()=>snack('Lỗi kết nối'))}
+let view='home';const ORDER=['home','rp','tx','set'],RED=matchMedia('(prefers-reduced-motion: reduce)');
+function show(v){const from=ORDER.indexOf(view),to=ORDER.indexOf(v);view=v;document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+v));document.querySelectorAll('nav.tabs>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));refresh();if(from!==to&&!RED.matches){const el=$('v-'+v),d=to>from?1:-1,wide=innerWidth>=600;el.animate([{opacity:0,transform:wide?`translateY(${d*14}px)`:`translateX(${d*7}%)`},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}if(v==='set')loadSet().catch(()=>snack('Lỗi kết nối'))}
 function refresh(){if(view==='home')renderHome();else renderPend();if(view==='rp')renderRp();if(view==='tx')renderTx()}
 $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b){show(b.dataset.v);scrollTo(0,0)}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 
-loadCache();
+const had=loadCache(),T0=Date.now();if(!had)$('splash').classList.remove('hide');
 const p0=qs.get('p')||hs.get('p');
 renderHome();if(p0)renderPend(p0);
 sync();

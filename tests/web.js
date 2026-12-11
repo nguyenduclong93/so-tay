@@ -11,7 +11,8 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
 
 (async () => {
   const b = await chromium.launch();
-  const page = await b.newPage({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2 });
+  const [vw, vh] = (process.env.VP || '400x860').split('x').map(Number);
+  const page = await b.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2 });
   const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()) });
   await page.route('https://script.google.com/**', async r => {
     const res = G('doPost')({ parameter: {}, postData: { contents: r.request().postData() } });
@@ -26,7 +27,9 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
   // chế độ app Android: cầu nối giả lập
   await page.addInitScript(k => { window.SoTayNative = { api: () => 'AKfyTEST1234567890abcdef', key: () => k, listen: () => setTimeout(() => window.onNativeSpeech('bún chả 55k và trà đá 5k', false), 300) }; }, props.WEB_KEY);
   await page.goto('http://site.test/so-tay/');
-  await page.waitForSelector('#hero .big'); await page.waitForSelector('#pendTop .pend'); await page.waitForTimeout(300);
+  await page.waitForSelector('#hero .big'); await page.waitForSelector('#pendTop .pend');
+  if (await page.$('#splash:not(.hide)')) { await page.screenshot({ path: out + '/sau-man-cho.png' }); await page.waitForSelector('#splash', { state: 'hidden' }); }
+  await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/sau-mo-app.png' });
   // nói qua nút mic -> bấm "Lưu ngay" khi còn đang nhận diện
   await page.click('#mic'); await page.waitForSelector('#lsave:not([disabled])'); await page.waitForTimeout(200);
