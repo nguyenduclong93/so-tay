@@ -89,12 +89,27 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .day{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--mute);padding:16px 4px 6px}
 .empty{color:var(--mute);font-size:14px;padding:6px 0}
 /* khoản ngân hàng chờ */
-.pend{background:var(--warnBg);border-radius:var(--r);padding:14px;margin:12px 0;box-shadow:var(--shadow)}
-.pend .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.pend .amt{font-size:22px;font-weight:800}
-.pend .nd{font-size:13px;color:var(--mute);margin:2px 0 10px;overflow-wrap:anywhere}
-.pend .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pend .sp{flex:1}
 .hero .lab span:last-child{white-space:nowrap}
+/* khoản ngân hàng chờ: ghim đầu trang, chạm một nhóm là ghi */
+.pin{position:sticky;top:0;z-index:30;margin:0 -14px;padding:calc(6px + env(safe-area-inset-top)) 14px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.pinc{background:var(--warnBg);border-radius:20px;padding:10px 0 10px;box-shadow:var(--shadow)}
+.pinc .ph{display:flex;align-items:center;gap:8px;padding:0 12px;min-width:0}
+.pinc .amt{font-size:19px;font-weight:800;white-space:nowrap}
+.pinc .cnt{font-size:11.5px;font-weight:800;color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.pinc .sp{flex:1}
+.pinc .skip{border:0;background:none;color:var(--mute);font:inherit;font-size:12.5px;font-weight:600;padding:6px 2px;white-space:nowrap}
+.pinc .nd{display:block;padding:0 12px;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 10px 0}
+.pc{display:grid;justify-items:center;align-content:center;gap:3px;height:54px;padding:0 2px;border-radius:14px;border:1.5px solid transparent;background:var(--card);color:var(--ink);font:inherit;font-size:11px;font-weight:600;line-height:1.1;min-width:0}
+.pc span.l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .ico{width:28px;height:28px;border-radius:9px}.pc .ico svg{width:16px;height:16px}
+.pc.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,var(--card));font-weight:800}
+.pc.gh{background:transparent;border-color:var(--line);color:var(--mute)}.pc.gh .mi{width:28px;height:28px;display:grid;place-items:center}.pc.gh svg{width:18px;height:18px}
+.pc:active{transform:scale(.92)}
+.pinc.in{animation:pinIn .32s cubic-bezier(.22,1,.36,1)}
+@keyframes pinIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@media (min-width:600px){.pin{margin:0 -16px;padding-left:16px;padding-right:16px}}
+@media (max-width:370px){.pgrid{gap:5px;padding:8px 8px 0}.pc{font-size:10.5px;letter-spacing:-.01em;padding:0}}
 .tag{font-size:11.5px;font-weight:700;color:var(--warn);display:inline-flex;gap:6px;align-items:center}
 .unread{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mute);padding:4px 4px}
 .unread span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -202,7 +217,7 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
 @keyframes sk{to{background-position:-200% 0}}
 /* màn hẹp: Fold gập (khoảng 344px) */
 @media (max-width:370px){main{padding-left:10px;padding-right:10px}.card{padding:13px}.hero{padding:15px 14px 13px}.hero .lab{font-size:12px}.hero .lab span:last-child{white-space:nowrap}
- .hleg{gap:4px 10px;font-size:10.5px}.pend{padding:12px}.pend .row2{gap:6px;flex-wrap:nowrap}.pend .row2 .btn.sm{padding:0 10px;font-size:13px;white-space:nowrap}.pend .row2 [data-x=more]{padding:0 8px}
+ .hleg{gap:4px 10px;font-size:10.5px}
  .fixed{gap:8px}.top h1{font-size:23px}
  nav.tabs{grid-template-columns:1fr 1fr 84px 1fr 1fr;padding-left:2px;padding-right:2px}nav.tabs>button{font-size:10.5px;white-space:nowrap}.micwrap{width:84px}.micbtn{width:74px;height:74px;bottom:20px}.micbtn svg{width:30px;height:30px}}
 /* màn rộng: Fold mở (khoảng 690px) và máy tính bảng: thanh bên trái, 2 cột */
@@ -212,7 +227,6 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
  nav.tabs .brand{display:block;order:-2;width:36px;height:36px;margin-bottom:4px}
  nav.tabs>button{width:68px;min-height:60px;border-radius:16px;font-size:11px}nav.tabs>button.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
  .micwrap{order:-1;width:72px;height:104px;margin-bottom:8px}.micbtn{bottom:24px;width:64px;height:64px;border-width:0}.micbtn svg{width:30px;height:30px}.miclab{bottom:0}
- .pend .row2{gap:6px;flex-wrap:nowrap}.pend .row2 .btn.sm{padding:0 11px;white-space:nowrap}
  .hero .big{font-size:clamp(30px,5.4vw,46px)}.hero .lab{flex-wrap:wrap}
  .cols,#rp.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px;align-items:start}
  .colB{position:sticky;top:8px}
@@ -238,7 +252,7 @@ nav.tabs>button:active{transform:scale(.88);transition:transform .07s ease-out}
 .cal button:active{transform:scale(.88);transition:transform .07s}
 nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius:0 0 3px 3px;background:var(--acc);transition:transform .45s cubic-bezier(.3,1.35,.45,1);pointer-events:none}
 @media (min-width:600px){nav.tabs .ind{display:none}}
-@media (prefers-reduced-motion:reduce){.sheet,.snack{transition:none}.micbtn::before,.orb,.tx.new,.daybox,.ld i{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.sheet,.snack{transition:none}.pinc.in{animation:none}.micbtn::before,.orb,.tx.new,.daybox,.ld i{animation:none!important}}
 </style>
 </head>
 <body>
@@ -249,6 +263,7 @@ nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius
   <p class="mute">Mở sổ bằng app Sổ tay trên điện thoại, hoặc bằng link "mở sổ trên trình duyệt" lúc cài đặt.</p>
  </section>
 
+ <div id="pin" class="pin hide" aria-label="Khoản ngân hàng chưa ghi"></div>
  <section id="v-home" class="view">
   <div class="top"><div><h1>Sổ tay</h1><div class="sub"><span id="today"></span> · <span class="sync" id="sync"><i></i><span>đang đồng bộ</span></span></div></div>
    <button class="ib" id="typeBtn" aria-label="Gõ thay vì nói"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg></button></div>
@@ -527,16 +542,30 @@ function commit(items,text,refine){
   ROWS=ROWS.filter(x=>!ids.includes(x.id));saveCache();refresh();snack('Đã hoàn tác, không ghi khoản này')},UNDO_MS)}
 
 // ---------- khoản ngân hàng chưa ghi ----------
-function pendCard(w){
- return `<div class="pend" data-pid="${esc(w.id)}"><div class="tag"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 10h18L12 4zM5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg>Ngân hàng báo, chưa ghi</div>
- <div class="hd"><span class="amt num">−${vnd(w.a)}</span><span class="s mute num">${esc(String(w.luc).slice(11,16))} · ${esc(String(w.luc).slice(8,10))}/${esc(String(w.luc).slice(5,7))}</span></div>
- <div class="nd">${esc(w.nd)}</div>
- <div class="row2">${w.g&&COLOR[w.g]?`<button class="btn sm pri" data-x="g">Ghi: ${esc(w.g)}</button>`:''}<button class="btn sm ${w.g&&COLOR[w.g]?'ghost':'pri'}" data-x="say">${w.g&&COLOR[w.g]?'Khoản khác':'Khoản gì?'}</button><span class="sp"></span><button class="btn sm ghost" data-x="more" aria-label="Chọn nhóm hoặc bỏ qua">•••</button></div></div>`}
+// Khoản ngân hàng chưa ghi: ghim đầu trang (mọi tab trừ Cài đặt), mỗi lần một khoản, cũ nhất trước.
+// Đủ 9 nhóm bày sẵn, vị trí cố định để quen tay; nhóm máy đoán được tô viền. Chạm một lần là ghi, khoản kế tiếp trượt vào.
+const SHORT={'Quan hệ & Quà':'Quan hệ','Sức khỏe & Cá nhân':'Sức khỏe','Giải trí & Du lịch':'Giải trí','Hoá đơn & Công việc':'Hoá đơn'};
+let PFOC=null,PLAST=null;
+const pendOk=()=>{const ok=PEND.filter(w=>w.a&&w.st!=='khongdoc').sort((a,b)=>String(a.luc).localeCompare(String(b.luc)));const i=PFOC?ok.findIndex(w=>w.id===PFOC):-1;if(i>0)ok.unshift(ok.splice(i,1)[0]);return ok};
+const micI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 function renderPend(focusId){
- const ok=PEND.filter(w=>w.a&&w.st!=='khongdoc'),bad=PEND.filter(w=>!w.a||w.st==='khongdoc');
+ if(focusId)PFOC=focusId;
+ const ok=pendOk(),bad=PEND.filter(w=>!w.a||w.st==='khongdoc'),w=ok[0];
  $('wn').textContent=ok.length;$('wn').classList.toggle('hide',!ok.length);
- $('pendTop').innerHTML=ok.map(pendCard).join('')+(bad.length?`<div class="unread"><span>${bad.length} thông báo ngân hàng không đọc được số tiền</span><button class="btn sm ghost" data-x="badskip">Bỏ qua</button></div>`:'');
- if(focusId){const c=$('pendTop').querySelector(`[data-pid="${CSS.escape(focusId)}"]`);if(c)c.scrollIntoView({block:'center'})}}
+ $('pendTop').innerHTML=bad.length?`<div class="unread"><span>${bad.length} thông báo ngân hàng không đọc được số tiền</span><button class="btn sm ghost" data-x="badskip">Bỏ qua</button></div>`:'';
+ const pin=$('pin');pin.classList.toggle('hide',!w||view==='set');
+ if(!w){pin.innerHTML='';PLAST=null;return}
+ const g=w.g&&COLOR[w.g]?w.g:'',t=String(w.luc);
+ pin.innerHTML=`<div class="pinc${PLAST&&PLAST!==w.id?' in':''}" data-pid="${esc(w.id)}">
+ <div class="ph"><span class="tag" title="Ngân hàng báo, chưa ghi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 10h18L12 4zM5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg></span><span class="amt num">−${vnd(w.a)}</span>${ok.length>1?`<span class="cnt num">1/${ok.length}</span>`:''}<span class="sp"></span><button class="skip" data-x="skipx">Không tính</button></div>
+ <span class="nd">${esc(t.slice(11,16))}${t.slice(0,10)!==dkey(NOW())?' '+esc(t.slice(8,10))+'/'+esc(t.slice(5,7)):''} · ${esc(w.nd)}</span>
+ <div class="pgrid">${CATS.map(([c])=>`<button class="pc${c===g?' on':''}" data-pc="${esc(c)}" aria-label="Ghi vào ${esc(c)}">${ico(c)}<span class="l">${esc(SHORT[c]||c)}</span></button>`).join('')}<button class="pc gh" data-x="say"><span class="mi">${micI}</span><span class="l">Ghi chú</span></button></div></div>`;
+ PLAST=w.id}
+$('pin').onclick=e=>{const b=e.target.closest('[data-pc],[data-x]');if(!b)return;const w=PEND.find(p=>p.id===b.closest('[data-pid]').dataset.pid);if(!w)return;
+ if(PFOC===w.id)PFOC=null;
+ if(b.dataset.pc)return resolvePend(w,{c:b.dataset.pc,n:''});
+ if(b.dataset.x==='say')return pendSay(w);
+ if(b.dataset.x==='skipx')return resolvePend(w,{skip:'x'})};
 $('pendTop').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;
  if(b.dataset.x==='badskip'){const bad=PEND.filter(w=>!w.a||w.st==='khongdoc');PEND=PEND.filter(w=>!bad.includes(w));saveCache();refresh();
   const ops=bad.map(w=>enq({k:'resolve',ids:[w.id],at:Date.now()+HOLD,body:{id:w.id,skip:'s',w}}));
@@ -782,7 +811,7 @@ function renderView(v){if(v==='home')renderHome();else renderPend();if(v==='rp')
 function show(v,o={}){const from=ORDER.indexOf(view),to=ORDER.indexOf(v);
  if(from===to){if(DIRTY[v])renderView(v);return}
  SCR[view]=scrollY;const old=$('v-'+view),el=$('v-'+v);view=v;
- document.querySelectorAll('nav.tabs>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));moveInd();
+ document.querySelectorAll('nav.tabs>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));moveInd();renderPend();
  old.getAnimations().forEach(a=>a.cancel());old.style.transform=old.style.opacity='';old.classList.add('hide');el.classList.remove('hide');
  if(DIRTY[v])renderView(v);
  scrollTo(0,SCR[v]||0);
@@ -795,7 +824,7 @@ function moveInd(){const b=document.querySelector(`nav.tabs>[data-v="${view}"]`)
 addEventListener('resize',moveInd);document.addEventListener('touchstart',()=>{},{passive:true});
 $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.dataset.v===view){scrollTo({top:0,behavior:RED.matches?'auto':'smooth'});return}show(b.dataset.v)};
 // Vuốt ngang để đổi tab (điện thoại): trang chạy theo ngón tay, thả quá 1/4 màn hoặc vuốt nhanh thì sang tab kế.
-(()=>{let x0,y0,t0,lock=null,dx=0,el=null;const NO='.hfig,.chips,.bars,.cal,input,textarea,select,.sheet,.listen,nav';
+(()=>{let x0,y0,t0,lock=null,dx=0,el=null;const NO='.hfig,.chips,.pin,.bars,.cal,input,textarea,select,.sheet,.listen,nav';
  const main=document.querySelector('main');
  main.addEventListener('touchstart',e=>{if(innerWidth>=600||e.touches.length>1||e.target.closest(NO)||!$('scrim').classList.contains('hide')){x0=null;return}
   x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=performance.now();lock=null;dx=0;el=$('v-'+view)},{passive:true});

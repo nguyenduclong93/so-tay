@@ -29,7 +29,7 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   // chế độ app Android: cầu nối giả lập
   await page.addInitScript(k => { window.SoTayNative = { api: () => 'AKfyTEST1234567890abcdef', key: () => k, listen: () => setTimeout(() => window.onNativeSpeech('bún chả 55k và trà đá 5k', false), 300) }; }, props.WEB_KEY);
   await page.goto('http://site.test/so-tay/');
-  await page.waitForSelector('#hero .big'); await page.waitForSelector('#pendTop .pend');
+  await page.waitForSelector('#hero .big'); await page.waitForSelector('#pin .pinc');
   if (await page.$('#splash:not(.hide)')) { await page.screenshot({ path: out + '/sau-man-cho.png' }); await page.waitForSelector('#splash', { state: 'hidden' }); }
   await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/sau-mo-app.png' });
@@ -42,8 +42,8 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await page.screenshot({ path: out + '/sau-da-ghi.png' });
   await page.waitForTimeout(6500);
   // trả lời khoản chờ: "Khoản khác" -> gõ -> Ghi
-  await page.click('#pendTop .pend [data-x=say]'); await page.fill('#pt', 'trà sữa với đồng nghiệp'); await page.click('#pgo'); await page.waitForTimeout(600);
-  const pendLeft = await page.$$eval('#pendTop .pend', x => x.length);
+  await page.click('#pin [data-x=say]'); await page.fill('#pt', 'trà sữa với đồng nghiệp'); await page.click('#pgo'); await page.waitForTimeout(600);
+  const pendLeft = await page.$$eval('#pin .pinc', x => x.length);
   await page.click('nav [data-v=rp]'); await page.waitForSelector('#rp .hfig svg path'); await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/web-thang.png' });
   await page.click('#dn [data-lv="1"]'); await page.waitForTimeout(200);
