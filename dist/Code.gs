@@ -269,6 +269,12 @@ function repairFormulas() {
       rg.setValues(v);
     });
   });
+  // khoản 0đ sinh ra khi ghi thông báo không đọc được số tiền: dời sang Xoa, trả thông báo về hàng chờ để đọc lại
+  readAll(SH.GD).filter(r => r.nguon === 'bank' && !+r.sotien).reverse().forEach(r => {
+    if (r.thongbao) { const t = findRow(SH.TB, r.thongbao); if (t) setCells(SH.TB, t._row, { trangthai: 'khongdoc', giaodich: '' }); }
+    sheet('Xoa').appendRow(HDR.Xoa.map(k => txt(k === 'xoaluc' ? nowIso() : k === 'ngay' ? normDay(r.ngay) : r[k])));
+    sheet(SH.GD).deleteRow(r._row);
+  });
   PROPS.setProperty('FIX_F1', '1');
 }
 // Chuyển dữ liệu cũ sang bộ 9 nhóm chi; khoản thu, vay/nợ dời sang tab LuuTru (không mất, không vào báo cáo). Chạy một lần.
@@ -462,9 +468,11 @@ function unlinkNoti(tx) {
   if (t) setCells(SH.TB, t._row, { trangthai: 'moi', giaodich: '', msg: '' });
 }
 
-function notiToTx(tb, cat, note) {
-  const k = catKind(cat), amt = Math.abs(+tb.sotien) * (k === 1 || k === 3 ? 1 : -1);
+function notiToTx(tb, cat, note, amtHint) {
   const p = parseBank(tb.tieude, tb.noidung) || {};
+  // số tiền: từ thông báo; thông báo không đọc được thì lấy số anh nói; không có thì không ghi (tránh khoản 0đ)
+  const amt = -Math.abs(+tb.sotien || +p.amt || +amtHint || 0);
+  if (!amt) return null;
   const r = addTx([{ d: String(tb.luc).slice(0, 10), a: amt, c: cat, n: note || p.nd || '', tb: tb.id }], 'bank', tb.id)[0];
   setCells(SH.TB, tb._row, { trangthai: 'khop', giaodich: r.id });
   if (note || p.nd) learn(note || p.nd, cat); // nhớ cả tên cửa hàng trong nội dung chuyển khoản
@@ -474,11 +482,11 @@ function notiToTx(tb, cat, note) {
 function notiFromText(tb, text) {
   const L = loadBrain();
   const parsed = ViCore.parseText(text, new Date(), L)[0];
-  let cat, note;
-  if (parsed) { cat = parsed.c; note = parsed.n; }
+  let cat, note, a;
+  if (parsed) { cat = parsed.c; note = parsed.n; a = parsed.a; }
   else { cat = ViCore.parseText('1k ' + text, new Date(), L)[0].c; note = text.charAt(0).toUpperCase() + text.slice(1); }
-  if (!cat) return null; // không đoán được nhóm: hỏi lại anh
-  return notiToTx(tb, cat, note);
+  if (!cat) return { err: 'cat' }; // không đoán được nhóm: hỏi lại anh
+  return notiToTx(tb, cat, note, a) || { err: 'amt' };
 }
 // ===== API cho web app / Telegram mini app =====
 // Xác thực bằng WEB_KEY (app Android đưa vào, hoặc link mở trên máy tính).
@@ -572,12 +580,13 @@ function api(b) {
       if (b.skip) { setCells(SH.TB, t._row, { trangthai: b.skip === 'x' ? 'khongtinh' : 'boqua' }); return { ok: true }; }
       if (!ViCore.CAT[b.c]) return { ok: false };
       const r = notiToTx(t, b.c, String(b.n || ''));
+      if (!r) return { ok: false, err: 'amt' }; // thông báo không có số tiền: cần nói kèm số tiền
       return { ok: true, row: pub(r) };
     });
     if (act === 'resolveText') return withLock(() => {
-      const t = findRow(SH.TB, b.id); if (!t || (t.trangthai !== 'moi' && t.trangthai !== 'dahoi')) return { ok: false, err: 'done' };
+      const t = findRow(SH.TB, b.id); if (!t || !/^(moi|dahoi|khongdoc)$/.test(t.trangthai)) return { ok: false, err: 'done' };
       const r = notiFromText(t, String(b.text || '').slice(0, 300));
-      if (!r) return { ok: false, err: 'cat' };
+      if (r.err) return { ok: false, err: r.err };
       return { ok: true, row: pub(r) };
     });
     if (act === 'config') {

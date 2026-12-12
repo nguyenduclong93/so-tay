@@ -114,9 +114,11 @@ function unlinkNoti(tx) {
   if (t) setCells(SH.TB, t._row, { trangthai: 'moi', giaodich: '', msg: '' });
 }
 
-function notiToTx(tb, cat, note) {
-  const k = catKind(cat), amt = Math.abs(+tb.sotien) * (k === 1 || k === 3 ? 1 : -1);
+function notiToTx(tb, cat, note, amtHint) {
   const p = parseBank(tb.tieude, tb.noidung) || {};
+  // số tiền: từ thông báo; thông báo không đọc được thì lấy số anh nói; không có thì không ghi (tránh khoản 0đ)
+  const amt = -Math.abs(+tb.sotien || +p.amt || +amtHint || 0);
+  if (!amt) return null;
   const r = addTx([{ d: String(tb.luc).slice(0, 10), a: amt, c: cat, n: note || p.nd || '', tb: tb.id }], 'bank', tb.id)[0];
   setCells(SH.TB, tb._row, { trangthai: 'khop', giaodich: r.id });
   if (note || p.nd) learn(note || p.nd, cat); // nhớ cả tên cửa hàng trong nội dung chuyển khoản
@@ -126,9 +128,9 @@ function notiToTx(tb, cat, note) {
 function notiFromText(tb, text) {
   const L = loadBrain();
   const parsed = ViCore.parseText(text, new Date(), L)[0];
-  let cat, note;
-  if (parsed) { cat = parsed.c; note = parsed.n; }
+  let cat, note, a;
+  if (parsed) { cat = parsed.c; note = parsed.n; a = parsed.a; }
   else { cat = ViCore.parseText('1k ' + text, new Date(), L)[0].c; note = text.charAt(0).toUpperCase() + text.slice(1); }
-  if (!cat) return null; // không đoán được nhóm: hỏi lại anh
-  return notiToTx(tb, cat, note);
+  if (!cat) return { err: 'cat' }; // không đoán được nhóm: hỏi lại anh
+  return notiToTx(tb, cat, note, a) || { err: 'amt' };
 }

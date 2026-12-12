@@ -185,6 +185,14 @@ assert.equal(bad.rows.length, 1);
 api({ act: 'setRules', key: K, rules: [['pickleball', 'Giải trí & Du lịch']] });
 assert.equal(api({ act: 'parse', key: K, text: 'pickleball 200k' }).items[0].c, 'Giải trí & Du lịch');
 assert(api({ act: 'delete', key: K, id: bad.rows[0].id }).ok);
+// thông báo không đọc được số tiền: chọn nhóm suông không ghi khoản 0đ; nói kèm số tiền thì ghi được
+{ noti({ title: 'VPBank', text: 'Tài khoản: ****77 giao dịch mới' });
+  const k = api({ act: 'pending', key: K }).rows.find(r => r.st === 'khongdoc');
+  assert(k); const z = api({ act: 'resolve', key: K, id: k.id, c: 'Others' });
+  assert.equal(z.ok, false); assert.equal(z.err, 'amt');
+  assert(!rows('GiaoDich').some(r => r[5] === 'bank' && !+r[2]), 'không có khoản 0đ');
+  const y = api({ act: 'resolveText', key: K, id: k.id, text: 'others 5 triệu' });
+  assert(y.ok); assert.equal(y.row.a, -5000000); assert.equal(y.row.c, 'Others'); }
 // xoá nhầm thì hoàn tác được, giữ id cũ
 assert(rows('Xoa').some(r => r[0] === bad.rows[0].id));
 const rs = api({ act: 'restore', key: K, id: bad.rows[0].id });
