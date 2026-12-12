@@ -229,6 +229,10 @@ button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .btn:active,.ib:active,.chip:active,.cpick:active,.seg button:active,.snack button:active,.lacts .btn:active{transform:scale(.94);transition:transform .07s ease-out}
 nav.tabs>button:active{transform:scale(.88);transition:transform .07s ease-out}
 .cat,.fx,button.tx{transition:background-color .25s,transform .42s cubic-bezier(.3,1.6,.45,1);border-radius:14px}
+.dn{position:relative;width:min(100%,250px);aspect-ratio:1;margin:2px auto 12px}.dn svg{width:100%;height:100%;overflow:visible;display:block}
+.dn path{cursor:pointer;transform-origin:125px 125px;transition:transform .4s cubic-bezier(.3,1.5,.45,1),opacity .2s}.dn path.on{transform:scale(1.06)}.dnw.sel path:not(.on){opacity:.3}.dnlv{width:max-content;max-width:100%;margin:0 auto 6px;box-shadow:none;background:var(--soft)}.dnlv button{padding:6px 10px;font-size:12.5px;white-space:nowrap}
+.dn .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;padding:0 56px;line-height:1.2}.dn .ctr small{color:var(--mute);font-size:12.5px;font-weight:600}.dn .ctr b{font-size:23px;font-weight:800;letter-spacing:-.02em;margin:2px 0}.dn .ctr b small{font-size:.55em;margin-left:1px}.dn .ctr span{font-size:12.5px;font-weight:700}.dn .ctr .upc{color:var(--up)}
+.cat.hl{background:var(--soft);box-shadow:0 0 0 6px var(--soft)}
 .cat:active,.fx:active,button.tx:active{transform:scale(.98);background-color:var(--soft);transition:transform .07s,background-color 0s}
 .micbtn{transition:transform .5s cubic-bezier(.3,1.7,.45,1)}.micbtn:active{transform:translateX(-50%) scale(.9);transition:transform .08s ease-out}
 .cal button:active{transform:scale(.88);transition:transform .07s}
@@ -523,8 +527,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button.tx[data-i
 // ---------- báo cáo ----------
 let mode='m',per=CURM(),selDay=null,selCol=null;
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;per=mode==='m'?CURM():String(NOW().getFullYear());selCol=null;selDay=null;renderRp()});
-$('pPrev').onclick=()=>{per=mode==='m'?addM(per,-1):String(+per-1);selDay=null;selCol=null;renderRp()};
-$('pNext').onclick=()=>{per=mode==='m'?addM(per,1):String(+per+1);selDay=null;selCol=null;renderRp()};
+$('pPrev').onclick=()=>{selSlice=null;per=mode==='m'?addM(per,-1):String(+per-1);selDay=null;selCol=null;renderRp()};
+$('pNext').onclick=()=>{selSlice=null;per=mode==='m'?addM(per,1):String(+per+1);selDay=null;selCol=null;renderRp()};
 async function renderRp(){
  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
  $('pLabel').textContent=mode==='m'?`Tháng ${+per.slice(5)}/${per.slice(0,4)}`:`Năm ${per}`;
@@ -540,15 +544,36 @@ function catRows(k,o,f,n,isCur){
  const rows=CATS.map(c=>c[0]).filter(c=>life(c)&&(o[c]||avgs[c]>0)).sort((a,b)=>(o[b]||0)-(o[a]||0)),mx=Math.max(...rows.map(c=>Math.max(o[c]||0,avgs[c])),1);
  return rows.map(c=>{const v=o[c]||0,a=avgs[c],over=a>=200000&&(!isCur||n>=7)&&v*f>a*1.2;
   return `<button class="cat" data-cat="${esc(c)}">${ico(c)}<span class="nm">${esc(c)}</span><span class="v num">${vnd(v)}</span><span class="track ${over?'over':''}"><span style="width:${v/mx*100}%;background:${COLOR[c]}"></span>${a?`<em style="left:calc(${Math.min(100,a/mx*100)}% - 1px)"></em>`:''}</span></button>`}).join('')||'<div class="empty">Chưa có khoản sinh hoạt nào.</div>'}
+// Bánh rỗng tâm, 3 nấc: Sinh hoạt / + Gia đình / + Gia đình + Others (Logan chốt 12/12). Tối đa 6 lát: 5 nhóm lớn, còn lại gộp.
+let selSlice=null,dnLv=+(localStorage.getItem('st.dnLv')||0);
+function drawDonut(k,o,f,isCur,n){
+ const box=$('dn');if(!box)return;const inc=c=>life(c)||(c==='Gia đình'&&dnLv>=1)||(c==='Others'&&dnLv>=2);
+ const t=Object.entries(o).filter(([c])=>inc(c)).reduce((a,[,v])=>a+v,0);
+ const seg=`<div class="seg dnlv" role="tablist">${['Sinh hoạt','+ Gia đình','+ Others'].map((x,i)=>`<button data-lv="${i}" class="${dnLv===i?'on':''}">${x}</button>`).join('')}</div>`;
+ if(!t){box.innerHTML=seg;bindLv(k,o,f,isCur,n);return}
+ const all=CATS.map(c=>c[0]).filter(c=>inc(c)&&o[c]).sort((a,b)=>o[b]-o[a]),big=all.filter((c,i)=>i<5&&o[c]/t>=.03),rest=all.filter(c=>!big.includes(c));
+ const S=big.map(c=>({n:c,v:o[c],col:COLOR[c],m:[c]}));if(rest.length)S.push({n:rest.length>1&&rest.every(life)&&!all.some(c=>life(c)&&big.includes(c))?'Sinh hoạt':'Còn lại',v:rest.reduce((a,c)=>a+o[c],0),col:'var(--ghost)',m:rest});
+ if(selSlice!=null&&!S.some(x=>x.n===selSlice))selSlice=null;
+ const arc=(a0,a1,R=118,r=80)=>{const p=(a,q)=>(125+q*Math.sin(a)).toFixed(1)+' '+(125-q*Math.cos(a)).toFixed(1),L=a1-a0>Math.PI?1:0;return `M${p(a0,R)}A${R} ${R} 0 ${L} 1 ${p(a1,R)}L${p(a1,r)}A${r} ${r} 0 ${L} 0 ${p(a0,r)}Z`};
+ let a=0;const g=S.length>1?.03:0,paths=S.map((x,i)=>{const s=x.v/t*Math.PI*2,d=arc(a+g/2,a+Math.max(s-g/2,g/2+.001));a+=s;return `<path d="${d}" fill="${x.col}" data-s="${esc(x.n)}" class="${selSlice===x.n?'on':''}"><title>${esc(x.n)}</title></path>`}).join('');
+ const sel=S.find(x=>x.n===selSlice);let ctr;
+ if(sel){const avg=sel.m.reduce((s,c)=>s+avgPrev(k,6,x=>x[c]||0),0),pr=sel.v*f,d=avg?pr/avg-1:0,ok=avg>=200000&&(!isCur||n>=7);
+  ctr=`<small>${esc(sel.n)}</small><b class="num" style="${money(sel.v).length>9?'font-size:19px':''}">${money(sel.v)}<small>đ</small></b><span class="${ok&&d>.2?'upc':''}">${Math.round(sel.v/t*100)}% ${ok?(d>.2?'· cao hơn thường '+Math.round(d*100)+'%':d<-.2?'· thấp hơn thường':'· như thường lệ'):''}</span>`}
+ else ctr=`<small>${['Chi sinh hoạt','Sinh hoạt + Gia đình','Tổng chi'][dnLv]}</small><b class="num" style="${money(t).length>9?'font-size:19px':''}">${money(t)}<small>đ</small></b><span class="mute">chạm một lát để xem</span>`;
+ box.className='dnw'+(sel?' sel':'');box.innerHTML=seg+`<div class="dn"><svg viewBox="0 0 250 250" role="img" aria-label="Tỉ lệ chi sinh hoạt theo nhóm">${paths}</svg><div class="ctr">${ctr}</div></div>`;bindLv(k,o,f,isCur,n);
+ document.querySelectorAll('#rp .cat').forEach(r=>r.classList.toggle('hl',!!sel&&sel.m.includes(r.dataset.cat)));
+ box.querySelector('.dn').onclick=e=>{const p=e.target.closest('[data-s]');selSlice=p&&p.dataset.s!==selSlice?p.dataset.s:null;drawDonut(k,o,f,isCur,n)};
+}
+function bindLv(k,o,f,isCur,n){$('dn').querySelector('.dnlv').onclick=e=>{const b=e.target.closest('[data-lv]');if(!b)return;dnLv=+b.dataset.lv;try{localStorage.setItem('st.dnLv',dnLv)}catch(_){}selSlice=null;drawDonut(k,o,f,isCur,n)}}
 function renderMonth(){
  const k=per,o=agg(k),n=elapsed(k),isCur=k===CURM(),dl=daily(k),f=isCur?dim(k)/Math.max(n,1):1;
  let h=`<div><div class="hero wideitem">${heroHTML(k)}</div>`;
- h+=`<div class="card"><div class="h2"><span>Theo nhóm</span><small>chạm để xem 12 tháng</small></div><div class="keyrow"><span><i></i>mức thường (TB 6 tháng)</span><span><b class="o"></b>đang cao hơn thường lệ</span></div>${catRows(k,o,f,n,isCur)}
+ h+=`<div class="card"><div class="h2"><span>Theo nhóm</span><small>chạm để xem</small></div><div class="dnw" id="dn"></div><div class="keyrow"><span><i></i>mức thường (TB 6 tháng)</span><span><b class="o"></b>đang cao hơn thường lệ</span></div>${catRows(k,o,f,n,isCur)}
  <div class="h2" style="margin:16px 0 4px"><span>Ngoài sinh hoạt</span></div>
  ${FIXED.map(c=>`<button class="cat" data-cat="${c}">${ico(c)}<span class="nm">${c}</span><span class="v num">${c==='Others'?oMoney(o[c]||0):vnd(o[c]||0)}</span><span class="track"><span style="width:${c==='Others'&&!showO?0:Math.min(100,(o[c]||0)/Math.max(o['Gia đình']||0,showO?o['Others']||0:0,1)*100)}%;background:var(--ghost)"></span></span></button>`).join('')}</div>`;
  h+=`</div><div class="colB"><div class="card"><div class="h2"><span>Lịch chi sinh hoạt</span><small>chạm một ngày để xem</small></div><div class="cal" id="cal"></div><div id="daybox"></div></div></div>`;
  $('rp').className='two';$('rp').innerHTML=h;
- drawPace($('rp').querySelector('.hfig'),k,n);drawCal(k,dl,n);
+ drawPace($('rp').querySelector('.hfig'),k,n);drawCal(k,dl,n);drawDonut(k,o,f,isCur,n);
 }
 function drawCal(k,dl,n){
  const[y,m]=k.split('-').map(Number),first=(new Date(y,m-1,1).getDay()+6)%7,mx=Math.max(...dl,1),isCur=k===CURM();

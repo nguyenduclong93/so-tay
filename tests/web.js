@@ -43,6 +43,11 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
   const pendLeft = await page.$$eval('#pendTop .pend', x => x.length);
   await page.click('nav [data-v=rp]'); await page.waitForSelector('#rp .hfig svg path'); await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/web-thang.png' });
+  await page.click('#dn [data-lv="1"]'); await page.waitForTimeout(200);
+  await page.$eval('#dn path:nth-child(2)', e => e.dispatchEvent(new MouseEvent('click', { bubbles: true }))); await page.waitForTimeout(450);
+  await page.$eval('#dn', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(150);
+  await page.screenshot({ path: out + '/web-banh.png' });
+  await page.evaluate(() => scrollTo(0, 0));
   await page.click('#cal [data-d="' + (now.getDate() - 1) + '"]'); await page.waitForSelector('#daybox .daybox');
   await page.$eval('#daybox', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
   await page.screenshot({ path: out + '/web-cham-ngay.png' });
