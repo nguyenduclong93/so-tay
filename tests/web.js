@@ -9,6 +9,7 @@ const demo = [['ăn trưa', -45000, 'Ăn uống'], ['grab', -77000, 'Di chuyển
 G('addTx')(demo.map(([n, a, c], i) => ({ d: ym + '-' + String(Math.max(1, now.getDate() - i)).padStart(2, '0'), a, c, n })), 'ml', '');
 for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '-' + String(m).padStart(2, '0') + '-10', a: -(3e6 + m * 4e5), c: 'Ăn uống', n: 'demo' }], 'ml', '');
 
+if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.readFileSync(path.join(__dirname, '../docs/parser.js'), 'utf8')) { console.error('docs/parser.js khác core/parser.js: chạy scripts/build-gs.sh'); process.exit(1); }
 (async () => {
   const b = await chromium.launch();
   const [vw, vh] = (process.env.VP || '400x860').split('x').map(Number);
@@ -20,7 +21,8 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
   });
   await page.route('http://site.test/**', r => {
     const f = path.join(__dirname, '../docs', new URL(r.request().url()).pathname.replace(/^\/so-tay\/?/, '') || 'index.html');
-    r.fulfill({ body: fs.readFileSync(fs.existsSync(f) && fs.statSync(f).isFile() ? f : path.join(__dirname, '../docs/index.html')), contentType: 'text/html' });
+    const ff = fs.existsSync(f) && fs.statSync(f).isFile() ? f : path.join(__dirname, '../docs/index.html');
+    r.fulfill({ body: fs.readFileSync(ff), contentType: ff.endsWith('.js') ? 'text/javascript' : 'text/html' });
   });
   // một khoản ngân hàng chưa nhập, 40 phút trước
   post({}, { t: 'noti', k: props.APP_KEY, app: 'com.vnpay.vpbankonline', ts: Date.now() - 40 * 60000, title: 'VPBank', text: 'TK 123456789 -64,000 VND. ND: THANH TOAN QR PHUC LONG' });
@@ -34,8 +36,9 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
   // nói qua nút mic -> bấm "Lưu ngay" khi còn đang nhận diện
   await page.click('#mic'); await page.waitForSelector('#lsave:not([disabled])'); await page.waitForTimeout(200);
   await page.screenshot({ path: out + '/sau-dang-nghe.png' });
-  await page.click('#lsave'); await page.waitForSelector('#todayList .tx.new'); await page.waitForTimeout(400);
-  const n = sheets.GiaoDich.rows.filter(r => r[5] === 'web').length;
+  const drain = () => page.waitForFunction(() => (localStorage.getItem('st.out.v1') || '[]') === '[]', null, { timeout: 30000 });
+  const t0 = Date.now(); await page.click('#lsave'); await page.waitForSelector('#todayList .tx.new'); const instantMs = Date.now() - t0; await page.waitForTimeout(400);
+  await drain(); const n = sheets.GiaoDich.rows.filter(r => r[5] === 'web').length;
   await page.screenshot({ path: out + '/sau-da-ghi.png' });
   await page.waitForTimeout(6500);
   // trả lời khoản chờ: "Khoản khác" -> gõ -> Ghi
@@ -61,12 +64,27 @@ for (let m = 1; m <= now.getMonth(); m++) G('addTx')([{ d: now.getFullYear() + '
   await page.screenshot({ path: out + '/web-sua.png' });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('nav [data-v=set]'); await page.waitForTimeout(300); await page.screenshot({ path: out + '/web-caidat.png' });
+  // hoàn tác: xoá rồi hoàn tác thì sổ còn nguyên; xoá thật thì sổ bớt một dòng; ghi rồi hoàn tác thì sổ không thêm
+  const cnt = () => sheets.GiaoDich.rows.length;
+  await page.click('nav [data-v=tx]'); await page.waitForTimeout(300); await drain();
+  const c0 = cnt();
+  await page.click('#txList .tx'); await page.waitForSelector('#edel'); await page.waitForTimeout(350); await page.$eval('#edel', e => e.click()); await page.waitForTimeout(250);
+  await page.screenshot({ path: out + '/sau-xoa-hoan-tac.png' });
+  await page.click('#snackB'); await page.waitForTimeout(300); await drain();
+  const undoDel = cnt() === c0 && await page.$$eval('#txList .tx', x => x.length);
+  await page.click('#txList .tx'); await page.waitForSelector('#edel'); await page.waitForTimeout(350); await page.$eval('#edel', e => e.click()); await drain();
+  const realDel = cnt() === c0 - 1;
+  await page.click('nav [data-v=home]'); await page.waitForTimeout(300);
+  await page.click('#typeBtn'); await page.fill('#tt', 'nước 10k'); await page.click('#tgo'); await page.waitForSelector('#todayList .tx.new'); await page.click('#snackB'); await page.waitForTimeout(300); await drain();
+  const undoAdd = cnt() === c0 - 1 && !(await page.$('#todayList .tx.new'));
+  await page.click('#typeBtn'); await page.fill('#tt', 'nước 10k'); await page.click('#tgo'); await page.waitForSelector('#todayList .tx.new'); await drain();
+  const add2 = cnt() === c0 && sheets.GiaoDich.rows.some(r => String(r[0]).startsWith('w'));
   // khoá sai bị chặn
   const p2 = await b.newPage();   await p2.route('https://script.google.com/**', async r => { const res = G('doPost')({ parameter: {}, postData: { contents: r.request().postData() } }); await r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: res.text }); });
   await p2.route('http://site.test/**', r => r.fulfill({ body: fs.readFileSync(path.join(__dirname, '../docs/index.html')), contentType: 'text/html' }));
   await p2.goto('http://site.test/so-tay/?a=AKfyTEST1234567890abcdef#k=khoasai1234567890');
   await p2.waitForTimeout(800);
   const leaked = await p2.$$eval('button.tx', x => x.length);
-  console.log(JSON.stringify({ webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
+  console.log(JSON.stringify({ instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
   await b.close();
 })();

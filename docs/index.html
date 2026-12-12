@@ -310,6 +310,7 @@ nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
 <div class="snack" id="snack" role="status"><span class="m" id="snackM"></span><button id="snackB"></button></div>
 
+<script src="parser.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -321,9 +322,9 @@ const A=NAT?NAT.api():localStorage.getItem('st.a'),K=NAT?NAT.key():localStorage.
 const API=A&&/^[\w-]{20,120}$/.test(A)?'https://script.google.com/macros/s/'+A+'/exec':null;
 if(!API||!K){$('login').classList.remove('hide');$('v-home').classList.add('hide');return}
 $('nav').classList.remove('hide');requestAnimationFrame(()=>moveInd());
-async function call(act,body){
+async function call(act,body,o){
  const b=Object.assign({act},body||{});b.key=K;
- const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b),redirect:'follow',credentials:'omit'});
+ const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b),redirect:'follow',credentials:'omit',keepalive:!!(o&&o.keep)});
  const j=await r.json();
  if(!j.ok){if(j.err==='auth')snack('Khoá không đúng. Kết nối lại app hoặc mở lại link cài đặt.');const e=new Error(j.err||'loi');e.j=j;throw e}
  return j;
@@ -370,6 +371,77 @@ let FULL=0;
 function saveCache(){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),full:FULL,meta:META,rows:ROWS,from:FROM,pend:PEND}))}catch(e){}}
 function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!c.meta)return false;applyMeta(c.meta);ROWS=c.rows||[];FROM=c.from;PEND=c.pend||[];FULL=c.full||0;return true}catch(e){return false}}
 function applyMeta(m){META={cats:m.cats,personal:m.personal,work:m.work,askAfter:m.askAfter};CATS=m.cats;COLOR={};CATS.forEach(([n,col])=>COLOR[n]=col);$('cpers').value=m.personal||'';$('cwork').value=m.work||'';$('cask').value=m.askAfter||30}
+// ---------- thao tác hiện ngay trên máy, gửi máy chủ ở chế độ nền ----------
+// Mỗi thao tác (ghi, sửa, xoá, xử lý khoản ngân hàng) đổi dữ liệu trên máy và vẽ lại ngay, rồi xếp vào hàng đợi.
+// Hàng đợi lưu trên máy nên đóng app giữa chừng vẫn gửi tiếp lần mở sau. Lỗi mạng thì tự thử lại, không làm phiền.
+// Xoá và xử lý khoản ngân hàng được giữ lại vài giây (bằng thời gian hiện nút Hoàn tác) để hoàn tác là trả lại y nguyên.
+const OK='st.out.v1',HOLD=6500,UNDO_MS=6000;
+let OUT=[],INFL=null,BK=0,PT=null,DONE=0,RESYNC=0,RULES=null;
+try{OUT=JSON.parse(localStorage.getItem(OK)||'[]')}catch(e){OUT=[]}
+try{RULES=JSON.parse(localStorage.getItem('st.rules')||'null')}catch(e){}
+const saveOut=()=>{try{localStorage.setItem(OK,JSON.stringify(OUT))}catch(e){}};
+const tid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const rowById=id=>ROWS.find(r=>r.id===id);
+const isNet=e=>!e.j||e.j.err==='server';
+function enq(o){o.q=tid();o.ids=o.ids.filter(Boolean);OUT.push(o);saveOut();pump();return o}
+// bỏ một thao tác chưa gửi; trả false nếu nó đã/đang gửi
+function cancel(o){if(INFL===o||!OUT.includes(o))return false;OUT=OUT.filter(x=>x!==o);saveOut();return true}
+function remap(a,b){if(a===b)return;ROWS.forEach(r=>{if(r.id===a)r.id=b});if(NEW.has(a)){NEW.delete(a);NEW.add(b)}
+ for(const o of OUT){o.ids=o.ids.map(x=>x===a?b:x);const y=o.body;if(y.id===a)y.id=b;if(y.row&&y.row.id===a)y.row.id=b;(y.rows||[]).forEach(r=>{if(r.id===a)r.id=b})}saveOut()}
+function ready(o,i){if(o.at&&o.at>Date.now())return false;for(let j=0;j<i;j++)if(OUT[j].ids.some(x=>o.ids.includes(x)))return false;return true}
+async function pump(){if(INFL)return;clearTimeout(PT);
+ const i=OUT.findIndex(ready);
+ if(i<0){const t=Math.min(...OUT.map(o=>o.at||Infinity));if(isFinite(t))PT=setTimeout(pump,Math.max(50,t-Date.now()));else if(RESYNC){RESYNC=0;setTimeout(sync,1200)}return}
+ const o=INFL=OUT[i];
+ try{const ch=await run(o);BK=0;INFL=null;OUT=OUT.filter(x=>x!==o);DONE++;saveOut();if(ch){saveCache();refresh()}pump()}
+ catch(e){INFL=null;
+  if(String(e.message)==='auth')return; // khoá sai: giữ nguyên hàng đợi, chờ kết nối lại
+  if(isNet(e)){BK=Math.min(6e4,(BK||1e3)*2);PT=setTimeout(pump,BK);return}
+  OUT=OUT.filter(x=>x!==o);DONE++;saveOut();failed(o,e);pump()}}
+function failed(o,e){const y=o.body;
+ if(o.k==='add'){ROWS=ROWS.filter(r=>!y.rows.some(x=>x.id===r.id));saveCache();refresh();snack('Sổ chưa nhận khoản vừa ghi, anh ghi lại giúp em.','Ghi lại',()=>openType(y.text||''),8000)}
+ if((o.k==='resolve'||o.k==='resolveText')&&y.row){ROWS=ROWS.filter(r=>r.id!==y.row.id);saveCache();refresh()}}
+const pick=(o,...k)=>{const r={};k.forEach(x=>{if(o[x]!==undefined)r[x]=o[x]});return r};
+// gửi một thao tác; trả true nếu cần vẽ lại (máy chủ trả về khác bản trên máy)
+async function run(o){const y=o.body,keep={keep:document.visibilityState==='hidden'};let ch=false;
+ const take=s=>{const r=rowById(s.id);if(!r)return;const b4=JSON.stringify(r);Object.assign(r,s);if(JSON.stringify(r)!==b4)ch=true};
+ if(o.k==='add'){
+  // máy chủ có bộ nhớ học đầy đủ hơn: đoán lại nhóm (trừ khoản anh tự chọn)
+  if(y.say){try{const s=(await call('parse',{text:y.say})).items;if(s.length===y.rows.length)s.forEach((x,i)=>{if(x.c&&!y.u[i]&&x.c!==y.rows[i].c&&COLOR[x.c]){y.rows[i].c=x.c;const r=rowById(y.rows[i].id);if(r){r.c=x.c;ch=true}}});y.say='';saveOut()}catch(e){if(isNet(e)||e.message==='auth')throw e}}
+  const j=await call('add',{items:y.rows.map(r=>pick(r,'id','d','a','c','n'))},keep);
+  const mine=new Set(y.rows.map(r=>r.id)),left=y.rows.filter(r=>!j.rows.some(s=>s.id===r.id));
+  j.rows.filter(s=>!mine.has(s.id)).forEach((s,i)=>left[i]&&remap(left[i].id,s.id)); // máy chủ cũ tự đặt id
+  j.rows.forEach(take);RESYNC=1;return ch}
+ if(o.k==='update'){await call('update',pick(y,'id','a','c','n','d'),keep).catch(e=>{if(isNet(e)||e.message==='auth')throw e});return false}
+ if(o.k==='delete'){await call('delete',{id:y.id},keep).catch(e=>{if(isNet(e)||e.message==='auth')throw e});RESYNC=1;return false}
+ if(o.k==='restore'){let j;
+  try{j=await call('restore',{id:y.id},keep)}catch(e){if(isNet(e)||e.message==='auth')throw e;
+   // máy chủ chưa có "khôi phục" (bản cũ xoá hẳn dòng): ghi lại đúng khoản đó
+   j=await call('add',{items:[pick(y.row,'id','d','a','c','n')]},keep);const s=j.rows[0];if(s&&s.id!==y.id)remap(y.id,s.id);j={row:s}}
+  if(j.row)take(j.row);RESYNC=1;return ch}
+ if(o.k==='resolve'||o.k==='resolveText'){let j;
+  try{j=o.k==='resolveText'?await call('resolveText',{id:y.id,text:y.text},keep):await call('resolve',pick(y,'id','c','n','skip'),keep)}
+  catch(e){if(isNet(e)||e.message==='auth')throw e;
+   if(e.message==='cat'&&y.row)j=await call('resolve',{id:y.id,c:y.row.c,n:y.row.n},keep); // máy chủ không đoán được thì dùng nhóm máy đã đoán
+   else if(e.message==='done'){if(y.row){ROWS=ROWS.filter(r=>r.id!==y.row.id);ch=true}RESYNC=1;return ch}else throw e}
+  if(j.row&&y.row){remap(y.row.id,j.row.id);take(j.row)}RESYNC=1;return ch}
+ if(o.k==='raw'){await call(y.act,y.data,keep);return false}
+ return false}
+// sau khi tải từ máy chủ: phủ lại các thao tác chưa gửi xong để không thấy khoản "nhảy" ra vào
+function overlay(){for(const o of OUT){const y=o.body;
+ if(o.k==='add')for(const r of y.rows)if(!rowById(r.id))ROWS.push(Object.assign({},r));
+ if(o.k==='delete')ROWS=ROWS.filter(r=>r.id!==y.id);
+ if(o.k==='restore'&&!rowById(y.id))ROWS.push(Object.assign({},y.row));
+ if(o.k==='update'){const r=rowById(y.id);if(r)Object.assign(r,{a:-Math.abs(y.a),c:y.c,n:y.n,d:y.d})}
+ if(o.k==='resolve'||o.k==='resolveText'){PEND=PEND.filter(p=>p.id!==y.id);if(y.row&&!rowById(y.row.id))ROWS.push(Object.assign({},y.row))}}}
+// đóng app / chuyển app: gửi luôn các thao tác đang giữ
+function flush(){let any=false;OUT.forEach(o=>{if(o.at){o.at=0;any=true}});if(any){saveOut();pump()}}
+addEventListener('pagehide',flush);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else pump()});
+// bóc tách ngay trên máy: luật riêng + những gì học từ các khoản đã ghi
+let LEARN=null,LEARNN=-1;
+function brain(){if(typeof ViCore==='undefined')return null;if(LEARNN!==ROWS.length){LEARN={};for(const r of ROWS)if(r.n&&r.c)ViCore.learnInto(LEARN,r.n,r.c,1);LEARNN=ROWS.length}if(RULES)ViCore.setCustomRules(RULES);return LEARN}
+function localParse(t){const L=brain();if(!L)return null;try{return ViCore.parseText(t,new Date(),L).map(x=>Object.assign(x,{c:COLOR[x.c]?x.c:''}))}catch(e){return null}}
 const startDefault=()=>{const d=NOW();return (d.getFullYear()-1)+'-'+pad(d.getMonth()+1)+'-01'};
 function setSync(busy,msg){$('sync').classList.toggle('busy',!!busy);$('sync').lastElementChild.textContent=msg}
 // Đồng bộ: lần đầu hoặc sau 12 giờ thì tải đủ 1 năm; còn lại chỉ tải 2 tháng gần nhất + khoản chờ (nhẹ, nhanh).
@@ -379,15 +451,17 @@ function sync(){return syncing||(syncing=doSync().finally(()=>syncing=null))}
 async function doSync(){
  setSync(1,'đang đồng bộ');
  const sig=()=>ROWS.length+'|'+PEND.length+'|'+JSON.stringify(ROWS.slice(-30))+JSON.stringify(PEND);
- try{const before=META?sig():'',quick=META&&FULL&&Date.now()-FULL<12*36e5;
+ try{const before=META?sig():'',quick=META&&FULL&&Date.now()-FULL<12*36e5,g0=DONE;
   const d=NOW(),q=dkey(new Date(d.getFullYear(),d.getMonth()-1,1)),from=quick?q:(FROM&&FROM<startDefault()?FROM:startDefault());
   // Một lượt gọi "boot" (meta + danh sách + khoản chờ). Máy chủ cũ chưa có thì lùi về cách gọi riêng từng phần.
   let m,l,p;
   if(!NOBOOT)try{const j=await call('boot',{from,to:'9999-12-31'});try{localStorage.removeItem('st.noboot')}catch(_){}if(!j.meta||!j.list||!j.pending)throw new Error('old');m=j.meta;l=j.list;p=j.pending}catch(e){if(String(e.message)==='auth')throw e;NOBOOT=true;try{localStorage.setItem('st.noboot',Date.now())}catch(_){}}
   if(!l){[m,l,p]=await Promise.all([quick?null:call('meta'),call('list',{from,to:'9999-12-31'}),call('pending')])}
   if(m)applyMeta(m);
+  // trong lúc tải có thao tác vừa gửi xong: dữ liệu này cũ hơn trên máy, bỏ qua và tải lại sau
+  if(DONE!==g0||INFL){RESYNC=1;setSync(0,'đã đồng bộ');pump();return}
   if(quick)ROWS=ROWS.filter(r=>r.d<q).concat(l.rows);else{ROWS=l.rows;FROM=from;FULL=Date.now()}
-  PEND=p.rows;ASK=p.askAfter||30
+  PEND=p.rows;ASK=p.askAfter||30;overlay()
   saveCache();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));if(sig()!==before)refresh()}
  catch(e){setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
 async function ensure(from){if(FROM&&from>=FROM)return;const to=FROM?dkey(new Date(new Date(FROM+'T00:00:00').getTime()-864e5)):'9999-12-31';const j=await call('list',{from,to});const seen=new Set(ROWS.map(r=>r.id));ROWS=ROWS.concat(j.rows.filter(r=>!seen.has(r.id)));FROM=from;saveCache()}
@@ -423,27 +497,34 @@ $('typeBtn').onclick=()=>openType();
 function openType(pre){openSheet(`<h3>Gõ khoản chi</h3><p class="lead">Ví dụ: ăn trưa 45k và gửi xe 5k</p><div class="fld"><textarea id="tt" enterkeyhint="send" aria-label="Khoản chi">${esc(pre||'')}</textarea></div><button class="btn pri wide" id="tgo">Ghi</button>`);
  const t=$('tt');setTimeout(()=>t.focus(),60);t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('tgo').click()}};$('tgo').onclick=()=>{const v=t.value.trim();if(!v)return;closeSheet();saveText(v)}}
 const catGrid=()=>`<div class="cgrid" id="cg">${CATS.map(([n])=>`<button class="cpick" data-c="${esc(n)}">${ico(n)}${esc(n)}</button>`).join('')}</div>`;
-// bóc tách trên Apps Script; khoản chưa rõ nhóm thì hỏi chọn nhóm, không tự xếp vào Others
+// Bóc tách ngay trên máy; khoản chưa rõ nhóm thì hỏi máy chủ (bộ nhớ học đầy đủ) rồi mới hỏi anh chọn nhóm, không tự xếp vào Others
 async function saveText(text){
- snack('Đang ghi: '+esc(text),'',null,20000);
- let items;try{items=(await call('parse',{text})).items}catch(e){snack('Lỗi kết nối, chưa ghi.','Gõ lại',()=>openType(text));return}
+ let items=localParse(text);
+ if(!items){snack('Đang ghi: '+esc(text),'',null,20000);try{items=(await call('parse',{text})).items}catch(e){snack('Lỗi kết nối, chưa ghi.','Gõ lại',()=>openType(text));return}}
  if(!items.length){snack('Chưa nghe thấy số tiền.','Sửa',()=>openType(text));return}
- const need=items.map((t,i)=>t.c?-1:i).filter(i=>i>=0);
- if(need.length)return askCats(items,need,text);
- commit(items,text);
+ let need=items.map((t,i)=>t.c?-1:i).filter(i=>i>=0);
+ if(need.length){snack('Đang ghi: '+esc(text),'',null,20000);
+  try{const s=(await call('parse',{text})).items;if(s.length===items.length)s.forEach((x,i)=>{if(!items[i].c&&COLOR[x.c])items[i].c=x.c})}catch(e){}
+  need=items.map((t,i)=>t.c?-1:i).filter(i=>i>=0);
+  if(need.length)return askCats(items,need,text);
+  return commit(items,text,false)}
+ commit(items,text,true);
 }
 function askCats(items,need,text){
- let i=0;const next=()=>{if(i>=need.length){commit(items,text);return}const it=items[need[i]];
+ let i=0;const next=()=>{if(i>=need.length){commit(items,text,true);return}const it=items[need[i]];
   openSheet(`<h3>Khoản này thuộc nhóm nào?</h3><p class="lead"><b class="num">${vnd(it.a)}</b> · ${esc(it.n||text)}</p>${catGrid()}`);
-  $('cg').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;it.c=b.dataset.c;i++;closeSheet();setTimeout(next,150)}};
+  $('cg').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;it.c=b.dataset.c;it.u=1;i++;closeSheet();setTimeout(next,150)}};
  $('snack').classList.remove('on');next();
 }
 let NEW=new Set();
-async function commit(items,text){
- try{const r=await call('add',{items});ROWS=ROWS.concat(r.rows);saveCache();
-  const ids=r.rows.map(x=>x.id);NEW=new Set(ids);markDirty();if(view==='home')renderView('home');else show('home');
-  snack('Đã ghi '+r.rows.map(x=>`<b>${esc(x.c)}</b> ${vnd(x.a)}`).join(', '),'Hoàn tác',async()=>{try{for(const id of ids)await call('delete',{id});ROWS=ROWS.filter(x=>!ids.includes(x.id));saveCache();refresh();snack('Đã hoàn tác')}catch(e){snack('Lỗi khi hoàn tác')}},6000)}
- catch(e){if(e.j&&e.j.err==='cat')return askCats(items,e.j.need,text);snack('Lỗi kết nối, chưa ghi.','Gõ lại',()=>openType(text))}}
+const names=rows=>rows.map(x=>`<b>${esc(x.c)}</b> ${vnd(x.a)}`).join(', ');
+function commit(items,text,refine){
+ const rows=items.map(it=>({id:tid(),d:it.d,a:-Math.abs(it.a),c:it.c,n:it.n||'',s:'web',b:0}));
+ ROWS=ROWS.concat(rows);saveCache();NEW=new Set(rows.map(r=>r.id));markDirty();if(view==='home')renderView('home');else show('home');
+ const op=enq({k:'add',ids:rows.map(r=>r.id),body:{rows:rows.map(r=>Object.assign({},r)),say:refine?text:'',u:items.map(i=>!!i.u),text}});
+ snack('Đã ghi '+names(rows),'Hoàn tác',()=>{const ids=op.body.rows.map(r=>r.id);
+  if(!cancel(op))ids.forEach(id=>enq({k:'delete',ids:[id],body:{id}}));
+  ROWS=ROWS.filter(x=>!ids.includes(x.id));saveCache();refresh();snack('Đã hoàn tác, không ghi khoản này')},UNDO_MS)}
 
 // ---------- khoản ngân hàng chưa ghi ----------
 function pendCard(w){
@@ -456,20 +537,37 @@ function renderPend(focusId){
  $('wn').textContent=ok.length;$('wn').classList.toggle('hide',!ok.length);
  $('pendTop').innerHTML=ok.map(pendCard).join('')+(bad.length?`<div class="unread"><span>${bad.length} thông báo ngân hàng không đọc được số tiền</span><button class="btn sm ghost" data-x="badskip">Bỏ qua</button></div>`:'');
  if(focusId){const c=$('pendTop').querySelector(`[data-pid="${CSS.escape(focusId)}"]`);if(c)c.scrollIntoView({block:'center'})}}
-$('pendTop').onclick=async e=>{const b=e.target.closest('[data-x]');if(!b)return;
- if(b.dataset.x==='badskip'){const bad=PEND.filter(w=>!w.a||w.st==='khongdoc');for(const w of bad){try{await call('resolve',{id:w.id,skip:'s'})}catch(e){}}PEND=PEND.filter(w=>!bad.includes(w));saveCache();renderPend();return}
+$('pendTop').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;
+ if(b.dataset.x==='badskip'){const bad=PEND.filter(w=>!w.a||w.st==='khongdoc');PEND=PEND.filter(w=>!bad.includes(w));saveCache();refresh();
+  const ops=bad.map(w=>enq({k:'resolve',ids:[w.id],at:Date.now()+HOLD,body:{id:w.id,skip:'s',w}}));
+  snack(`Đã bỏ qua ${bad.length} thông báo`,'Hoàn tác',()=>{ops.forEach(o=>{if(cancel(o))PEND.push(o.body.w)});saveCache();refresh()},UNDO_MS);return}
  const el=b.closest('[data-pid]'),w=PEND.find(p=>p.id===el.dataset.pid);if(!w)return;
  if(b.dataset.x==='g')return resolvePend(w,{c:w.g,n:''});
  if(b.dataset.x==='say')return pendSay(w);
  if(b.dataset.x==='more'){openSheet(`<h3>Khoản ${vnd(w.a)}</h3><p class="lead">${esc(w.nd)}</p>${catGrid()}<div class="foot"><button class="btn ghost" data-k="s">Bỏ qua</button><button class="btn ghost" data-k="x">Không phải chi tiêu</button></div>`);
   $('sheetBody').onclick=ev=>{const c=ev.target.closest('[data-c]'),k=ev.target.closest('[data-k]');if(c){closeSheet();resolvePend(w,{c:c.dataset.c,n:''})}if(k){closeSheet();resolvePend(w,{skip:k.dataset.k})}}}};
+const cap=t=>t?t[0].toUpperCase()+t.slice(1):'';
 function pendSay(w){openSheet(`<h3>Khoản ${vnd(w.a)} là gì?</h3><p class="lead">${esc(w.nd)}</p><div class="fld"><textarea id="pt" placeholder="vd: cafe với khách" aria-label="Khoản này là gì"></textarea></div><button class="btn pri wide" id="pgo">Ghi</button>`);
  const t=$('pt');setTimeout(()=>t.focus(),60);$('pgo').onclick=async()=>{const v=t.value.trim();if(!v)return;closeSheet();
-  try{const r=await call('resolveText',{id:w.id,text:v});if(r.row)ROWS.push(r.row);done(w,r.row)}
-  catch(e){if(e.j&&e.j.err==='cat'){openSheet(`<h3>"${esc(v)}" thuộc nhóm nào?</h3><p class="lead">${vnd(w.a)}</p>${catGrid()}`);$('cg').onclick=ev=>{const c=ev.target.closest('[data-c]');if(c){closeSheet();resolvePend(w,{c:c.dataset.c,n:v})}}}
-   else if(e.message==='done')done(w);else snack('Lỗi, thử lại')}}}
-async function resolvePend(w,body){try{const r=await call('resolve',Object.assign({id:w.id},body));if(r.row)ROWS.push(r.row);done(w,r.row)}catch(e){if(e.message==='done')done(w);else snack('Lỗi, thử lại')}}
-function done(w,row){PEND=PEND.filter(p=>p.id!==w.id);saveCache();if(row)NEW=new Set([row.id]);refresh();snack(row?`Đã ghi <b>${esc(row.c)}</b> ${vnd(row.a)}`:'Đã xử lý khoản này')}
+  // đoán nhóm ngay trên máy giống cách máy chủ làm; máy chủ vẫn là bên quyết cuối
+  const p=localParse(v),q=p&&!p.length?localParse('1k '+v):null,c=p?(p[0]?p[0].c:(q&&q[0]?q[0].c:'')):'',n=p&&p[0]?p[0].n:cap(v);
+  if(c)return finishPend(w,'resolveText',{text:v},c,n);
+  snack('Đang ghi: '+esc(v),'',null,20000);
+  try{const r=await call('resolveText',{id:w.id,text:v});PEND=PEND.filter(x=>x.id!==w.id);
+   if(r.row){ROWS.push(r.row);NEW=new Set([r.row.id])}saveCache();refresh();
+   snack(r.row?'Đã ghi '+names([r.row]):'Đã xử lý khoản này','Hoàn tác',()=>{if(r.row){enq({k:'delete',ids:[r.row.id],body:{id:r.row.id}});ROWS=ROWS.filter(x=>x.id!==r.row.id)}PEND.push(w);saveCache();refresh()},UNDO_MS)}
+  catch(e){if(e.j&&e.j.err==='cat'){$('snack').classList.remove('on');openSheet(`<h3>"${esc(v)}" thuộc nhóm nào?</h3><p class="lead">${vnd(w.a)}</p>${catGrid()}`);$('cg').onclick=ev=>{const c=ev.target.closest('[data-c]');if(c){closeSheet();resolvePend(w,{c:c.dataset.c,n:v})}}}
+   else if(e.message==='done'){PEND=PEND.filter(x=>x.id!==w.id);saveCache();refresh();snack('Khoản này đã được xử lý')}else snack('Lỗi kết nối, chưa ghi.')}}}
+function resolvePend(w,body){if(body.skip)return finishPend(w,'resolve',body);finishPend(w,'resolve',{},body.c,body.n||'',body.n)}
+// xử lý khoản ngân hàng ngay trên máy; giữ vài giây rồi mới gửi để Hoàn tác trả lại y nguyên
+function finishPend(w,k,body,c,n,sendN){
+ const row=c?{id:tid(),d:String(w.luc).slice(0,10),a:-Math.abs(w.a),c,n:n||w.nd||'',s:'bank',b:1}:null;
+ PEND=PEND.filter(p=>p.id!==w.id);if(row){ROWS.push(row);NEW=new Set([row.id])}saveCache();refresh();
+ const y=Object.assign({id:w.id,w},body);if(row){y.row=Object.assign({},row);if(k==='resolve'){y.c=c;y.n=sendN||''}}
+ const op=enq({k,ids:[w.id,row&&row.id],at:Date.now()+HOLD,body:y});
+ snack(row?'Đã ghi '+names([row]):body.skip==='x'?'Đã đánh dấu không phải chi tiêu':'Đã bỏ qua khoản này','Hoàn tác',()=>{
+  if(!cancel(op)){if(!op.body.row){snack('Đã gửi lên sổ, không hoàn tác được');return}enq({k:'delete',ids:[op.body.row.id],body:{id:op.body.row.id}})}
+  if(op.body.row)ROWS=ROWS.filter(x=>x.id!==op.body.row.id);PEND.push(w);saveCache();refresh()},UNDO_MS)}
 window.openPending=id=>{show('home');renderPend(id);sync()};
 
 // ---------- trang Hôm nay ----------
@@ -639,7 +737,7 @@ function renderTx(){
 }
 
 // ---------- sửa ----------
-function openEdit(r){if(!r)return;let c=r.c,armed=false;
+function openEdit(r){if(!r)return;let c=r.c;
  openSheet(`<h3>Sửa khoản chi</h3><p class="lead">${esc(r.d.slice(8))}/${esc(r.d.slice(5,7))}/${esc(r.d.slice(0,4))}${r.b?' · đã khớp ngân hàng':''}</p>
  <div class="fld"><label for="ea">Số tiền (đ)</label><input id="ea" class="amt num" inputmode="numeric" value="${money(r.a)}"></div>
  <div class="fld"><label for="en">Ghi chú</label><input id="en" value="${esc(r.n||'')}"></div>
@@ -648,10 +746,15 @@ function openEdit(r){if(!r)return;let c=r.c,armed=false;
  <div class="foot"><button class="btn danger" id="edel">Xoá</button><button class="btn pri" id="esave">Lưu</button></div>`);
  $('ea').oninput=e=>{const v=e.target.value.replace(/\D/g,'');e.target.value=v?(+v).toLocaleString('vi-VN'):''};
  $('eg').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;c=b.dataset.c;$('eg').querySelectorAll('.cpick').forEach(x=>x.classList.toggle('on',x===b))};
- $('esave').onclick=async()=>{const a=+$('ea').value.replace(/\D/g,'')||Math.abs(r.a),n=$('en').value,d=$('ed').value||r.d;$('esave').disabled=true;
-  try{await call('update',{id:r.id,a,c,n,d});Object.assign(r,{a:-Math.abs(a),c,n,d});saveCache();closeSheet();snack('Đã lưu');refresh()}catch(e){snack('Lỗi khi lưu');$('esave').disabled=false}};
- $('edel').onclick=async()=>{if(!armed){armed=true;$('edel').textContent='Bấm lần nữa để xoá';return}
-  try{await call('delete',{id:r.id});ROWS=ROWS.filter(x=>x.id!==r.id);saveCache();closeSheet();snack('Đã xoá');refresh()}catch(e){snack('Lỗi khi xoá')}};
+ $('esave').onclick=()=>{const a=+$('ea').value.replace(/\D/g,'')||Math.abs(r.a),n=$('en').value,d=$('ed').value||r.d,old={a:r.a,c:r.c,n:r.n,d:r.d};
+  Object.assign(r,{a:-Math.abs(a),c,n,d});saveCache();closeSheet();refresh();
+  enq({k:'update',ids:[r.id],body:{id:r.id,a,c,n,d}});
+  snack('Đã lưu','Hoàn tác',()=>{const cur=rowById(r.id)||r;Object.assign(cur,old);saveCache();refresh();enq({k:'update',ids:[cur.id],body:{id:cur.id,a:Math.abs(old.a),c:old.c,n:old.n,d:old.d}});snack('Đã hoàn tác')},UNDO_MS)};
+ // xoá ngay, không hỏi lại: có nút Hoàn tác thay cho bước xác nhận
+ $('edel').onclick=()=>{const snap=Object.assign({},r);ROWS=ROWS.filter(x=>x.id!==r.id);saveCache();closeSheet();refresh();
+  const op=enq({k:'delete',ids:[r.id],at:Date.now()+HOLD,body:{id:r.id,row:snap}});
+  snack('Đã xoá '+names([snap]),'Hoàn tác',()=>{const y=op.body;if(!cancel(op))enq({k:'restore',ids:[y.id],body:{id:y.id,row:y.row}});
+   if(!rowById(y.id))ROWS.push(Object.assign({},y.row,{id:y.id}));NEW=new Set([y.id]);saveCache();refresh();snack('Đã khôi phục')},UNDO_MS)};
 }
 function openSheet(h){$('sheetBody').onclick=null;$('sheetBody').innerHTML=h;$('scrim').classList.remove('hide');requestAnimationFrame(()=>$('sheet').classList.add('on'))}
 function closeSheet(){$('sheet').classList.remove('on');$('scrim').classList.add('hide')}
@@ -659,14 +762,14 @@ $('scrim').onclick=closeSheet;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();if(micTarget)closeListen()}});
 
 // ---------- cài đặt ----------
-async function loadSet(){const j=await call('rules');renderRules(j.rules.length?j.rules:[['','Ăn uống']])}
+async function loadSet(){if(RULES&&!$('rules').children.length)renderRules(RULES.length?RULES:[['','Ăn uống']]);const j=await call('rules');const fresh=JSON.stringify(j.rules)!==JSON.stringify(RULES);RULES=j.rules;try{localStorage.setItem('st.rules',JSON.stringify(RULES))}catch(e){}if(fresh||!$('rules').children.length)renderRules(RULES.length?RULES:[['','Ăn uống']])}
 const opts=sel=>CATS.map(([n])=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('');
 function renderRules(list){$('rules').innerHTML=list.map(([k,c])=>`<div class="rule"><input data-r="k" value="${esc(k)}" placeholder="từ khoá" aria-label="Từ khoá"><select data-r="c" aria-label="Nhóm">${opts(c)}</select><button data-del aria-label="Xoá luật">✕</button></div>`).join('')}
 const readRules=()=>[...$('rules').children].map(r=>[r.querySelector('[data-r=k]').value.trim(),r.querySelector('[data-r=c]').value]).filter(r=>r[0]);
 $('rules').onclick=e=>{if(e.target.closest('[data-del]'))e.target.closest('.rule').remove()};
 $('addrule').onclick=()=>renderRules(readRules().concat([['','Ăn uống']]));
-$('saverules').onclick=async()=>{try{await call('setRules',{rules:readRules()});snack('Đã lưu luật')}catch(e){snack('Lỗi')}};
-$('savecfg').onclick=async()=>{try{await call('config',{personal:$('cpers').value,work:$('cwork').value,askAfter:$('cask').value});snack('Đã lưu')}catch(e){snack('Lỗi')}};
+$('saverules').onclick=()=>{RULES=readRules();try{localStorage.setItem('st.rules',JSON.stringify(RULES))}catch(e){}enq({k:'raw',ids:['rules'],body:{act:'setRules',data:{rules:RULES}}});snack('Đã lưu luật')};
+$('savecfg').onclick=()=>{const data={personal:$('cpers').value,work:$('cwork').value,askAfter:$('cask').value};META=Object.assign({},META,{personal:data.personal,work:data.work,askAfter:data.askAfter});saveCache();enq({k:'raw',ids:['cfg'],body:{act:'config',data}});snack('Đã lưu')};
 if(NAT&&NAT.openSetup){$('appset').classList.remove('hide');$('appset').onclick=()=>NAT.openSetup();$('logout').classList.add('hide')}
 $('logout').onclick=()=>{localStorage.removeItem('st.k');localStorage.removeItem('st.a');localStorage.removeItem(CK);location.reload()};
 
@@ -708,7 +811,8 @@ $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.data
 })();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 
-loadCache();
+loadCache();overlay();pump();
+if(!RULES)call('rules').then(j=>{RULES=j.rules;try{localStorage.setItem('st.rules',JSON.stringify(RULES))}catch(e){}}).catch(()=>{});
 const p0=qs.get('p')||hs.get('p');
 renderHome();if(p0)renderPend(p0);
 sync();

@@ -1,7 +1,7 @@
 // Khung app (trang, icon) và font lưu sẵn trên máy để mở ngay, không chờ mạng.
 // Mỗi lần mở vẫn kiểm bản mới ngầm; có bản mới thì báo trang để nạp lại. Dữ liệu (Apps Script) không bao giờ lưu đệm ở đây.
-const C = 'sotay-v4', F = 'sotay-font';
-self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'manifest.webmanifest', 'icon-192.png']))); self.skipWaiting(); });
+const C = 'sotay-v5', F = 'sotay-font';
+self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'parser.js', 'manifest.webmanifest', 'icon-192.png']))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== F).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 const shell = u => u.pathname.endsWith('/') || u.pathname.endsWith('index.html');
 self.addEventListener('fetch', e => {
