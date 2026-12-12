@@ -90,12 +90,13 @@ function api(b) {
       if (b.skip) { setCells(SH.TB, t._row, { trangthai: b.skip === 'x' ? 'khongtinh' : 'boqua' }); return { ok: true }; }
       if (!ViCore.CAT[b.c]) return { ok: false };
       const r = notiToTx(t, b.c, String(b.n || ''));
+      if (!r) return { ok: false, err: 'amt' }; // thông báo không có số tiền: cần nói kèm số tiền
       return { ok: true, row: pub(r) };
     });
     if (act === 'resolveText') return withLock(() => {
-      const t = findRow(SH.TB, b.id); if (!t || (t.trangthai !== 'moi' && t.trangthai !== 'dahoi')) return { ok: false, err: 'done' };
+      const t = findRow(SH.TB, b.id); if (!t || !/^(moi|dahoi|khongdoc)$/.test(t.trangthai)) return { ok: false, err: 'done' };
       const r = notiFromText(t, String(b.text || '').slice(0, 300));
-      if (!r) return { ok: false, err: 'cat' };
+      if (r.err) return { ok: false, err: r.err };
       return { ok: true, row: pub(r) };
     });
     if (act === 'config') {

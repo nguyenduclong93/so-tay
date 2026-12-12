@@ -121,6 +121,12 @@ function repairFormulas() {
       rg.setValues(v);
     });
   });
+  // khoản 0đ sinh ra khi ghi thông báo không đọc được số tiền: dời sang Xoa, trả thông báo về hàng chờ để đọc lại
+  readAll(SH.GD).filter(r => r.nguon === 'bank' && !+r.sotien).reverse().forEach(r => {
+    if (r.thongbao) { const t = findRow(SH.TB, r.thongbao); if (t) setCells(SH.TB, t._row, { trangthai: 'khongdoc', giaodich: '' }); }
+    sheet('Xoa').appendRow(HDR.Xoa.map(k => txt(k === 'xoaluc' ? nowIso() : k === 'ngay' ? normDay(r.ngay) : r[k])));
+    sheet(SH.GD).deleteRow(r._row);
+  });
   PROPS.setProperty('FIX_F1', '1');
 }
 // Chuyển dữ liệu cũ sang bộ 9 nhóm chi; khoản thu, vay/nợ dời sang tab LuuTru (không mất, không vào báo cáo). Chạy một lần.
