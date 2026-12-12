@@ -5,18 +5,21 @@ const code = fs.readFileSync(__dirname + '/../dist/Code.gs', 'utf8');
 // ---- Google giả lập ----
 const sheets = {}; const props = {}; const cache = {}; const sent = []; const triggers = [];
 let msgId = 100;
+// giống Sheets: chuỗi bắt đầu bằng = + - @ thành công thức lỗi, dấu nháy đầu bị ẩn
+const cell = x => (typeof x !== 'string' ? x : x[0] === "'" ? x.slice(1) : /^[=+\-@]/.test(x) ? '#ERROR!' : x);
 function mkSheet(name) {
   const rows = [];
   const s = {
     rows,
-    appendRow(r) { rows.push(r.slice()); },
+    appendRow(r) { rows.push(r.map(cell)); },
     setFrozenRows() { },
     getLastRow() { return rows.length; },
     getRange(r, c, nr = 1, nc = 1) {
       return {
         getValues() { const out = []; for (let i = 0; i < nr; i++) { const row = rows[r - 1 + i] || []; out.push(Array.from({ length: nc }, (_, j) => row[c - 1 + j] ?? '')); } return out; },
-        setValues(v) { v.forEach((row, i) => { rows[r - 1 + i] = rows[r - 1 + i] || []; row.forEach((x, j) => rows[r - 1 + i][c - 1 + j] = x); }); },
-        setValue(x) { rows[r - 1] = rows[r - 1] || []; rows[r - 1][c - 1] = x; },
+        setValues(v) { v.forEach((row, i) => { rows[r - 1 + i] = rows[r - 1 + i] || []; row.forEach((x, j) => rows[r - 1 + i][c - 1 + j] = cell(x)); }); },
+        getFormulas() { const out = []; for (let i = 0; i < nr; i++) out.push(Array.from({ length: nc }, () => '')); return out; },
+        setValue(x) { rows[r - 1] = rows[r - 1] || []; rows[r - 1][c - 1] = cell(x); },
         clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (rows[r - 1 + i]) rows[r - 1 + i][c - 1 + j] = ''; },
         setNumberFormat() { }
       };
@@ -182,6 +185,18 @@ assert.equal(bad.rows.length, 1);
 api({ act: 'setRules', key: K, rules: [['pickleball', 'Giải trí & Du lịch']] });
 assert.equal(api({ act: 'parse', key: K, text: 'pickleball 200k' }).items[0].c, 'Giải trí & Du lịch');
 assert(api({ act: 'delete', key: K, id: bad.rows[0].id }).ok);
+// xoá nhầm thì hoàn tác được, giữ id cũ
+assert(rows('Xoa').some(r => r[0] === bad.rows[0].id));
+const rs = api({ act: 'restore', key: K, id: bad.rows[0].id });
+assert(rs.ok); assert.equal(rs.row.id, bad.rows[0].id); assert.equal(rs.row.a, -30000);
+assert(!rows('Xoa').some(r => r[0] === bad.rows[0].id));
+assert(api({ act: 'delete', key: K, id: bad.rows[0].id }).ok);
+// web tự tạo id; gửi lại cùng id không ghi đôi
+const n0 = rows('GiaoDich').length;
+const w1 = api({ act: 'add', key: K, items: [{ id: 'webABC123', d: '2026-12-12', a: -180000, c: 'Gia đình', n: '- tiền chợ' }] });
+const w2 = api({ act: 'add', key: K, items: [{ id: 'webABC123', d: '2026-12-12', a: -180000, c: 'Gia đình', n: '- tiền chợ' }] });
+assert.equal(w1.rows[0].id, 'webABC123'); assert.equal(w2.rows[0].id, 'webABC123'); assert.equal(rows('GiaoDich').length, n0 + 1);
+assert.equal(rows('GiaoDich').slice(-1)[0][4], '- tiền chợ', 'ghi chú bắt đầu bằng dấu trừ không thành công thức');
 assert(api({ act: 'config', key: K, personal: '6789', work: '7777' }).ok); assert.equal(props.PERSONAL_ACCT, '6789');
 assert.equal(noti({ text: 'TK 55551111 -9,000 VND. ND: la' }).status, 'congviec', 'TK lạ không phải cá nhân thì bỏ');
 

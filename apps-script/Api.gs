@@ -32,8 +32,15 @@ function api(b) {
       // khoản chưa có nhóm: trả lại để app hỏi anh chọn, không ghi bừa vào Others
       const need = (b.items || []).map((t, i) => (t && !t.c && isFinite(+t.a) ? i : -1)).filter(i => i >= 0);
       if (need.length) return { ok: false, err: 'cat', need };
-      const items = (b.items || []).filter(t => t && ViCore.CAT[t.c] && /^\d{4}-\d\d-\d\d$/.test(t.d) && isFinite(+t.a)).map(t => ({ d: t.d, a: Math.round(+t.a), c: t.c, n: String(t.n || '').slice(0, 300) }));
-      const rows = addTx(items, 'web', '');
+      // web có thể tự tạo id (để hoàn tác ngay); gửi lại cùng id thì không ghi đôi
+      const have = {}; readAll(SH.GD).forEach(r => have[r.id] = r);
+      const dup = [], items = [];
+      (b.items || []).filter(t => t && ViCore.CAT[t.c] && /^\d{4}-\d\d-\d\d$/.test(t.d) && isFinite(+t.a)).forEach(t => {
+        const id = /^[A-Za-z0-9_-]{6,40}$/.test(String(t.id || '')) ? String(t.id) : '';
+        if (id && have[id]) { dup.push(have[id]); return; }
+        items.push({ id: id, d: t.d, a: Math.round(+t.a), c: t.c, n: String(t.n || '').slice(0, 300) });
+      });
+      const rows = addTx(items, 'web', '').concat(dup);
       rows.forEach(r => matchTxToNoti(r));
       return { ok: true, rows: rows.map(pub) };
     });
@@ -51,7 +58,18 @@ function api(b) {
     });
     if (act === 'delete') return withLock(() => {
       const r = findRow(SH.GD, b.id); if (!r) return { ok: false, err: 'notfound' };
-      unlinkNoti(r); sheet(SH.GD).deleteRow(r._row); return { ok: true };
+      // không xoá hẳn: dời sang tab Xoa để còn hoàn tác (act restore)
+      unlinkNoti(r);
+      sheet('Xoa').appendRow(HDR.Xoa.map(k => txt(k === 'xoaluc' ? nowIso() : k === 'ngay' ? normDay(r.ngay) : r[k])));
+      sheet(SH.GD).deleteRow(r._row); return { ok: true };
+    });
+    if (act === 'restore') return withLock(() => {
+      const x = findRow('Xoa', b.id); if (!x) return { ok: false, err: 'notfound' };
+      if (findRow(SH.GD, b.id)) { sheet('Xoa').deleteRow(x._row); return { ok: true, row: pub(findRow(SH.GD, b.id)) }; }
+      const r = addTx([{ id: x.id, d: normDay(x.ngay), a: +x.sotien, c: x.nhom, n: x.ghichu }], x.nguon || 'web', x.ref)[0];
+      sheet('Xoa').deleteRow(x._row);
+      matchTxToNoti(r);
+      return { ok: true, row: pub(r) };
     });
     if (act === 'rules') return { ok: true, rules: readAll(SH.LUAT).map(r => [r.tukhoa, r.nhom]) };
     if (act === 'setRules') return withLock(() => {

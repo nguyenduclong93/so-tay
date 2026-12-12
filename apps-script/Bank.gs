@@ -49,6 +49,7 @@ function notiStatus(p) {
 }
 // đọc lại các thông báo trước đây không đọc được (sau khi bộ đọc được sửa)
 function reparseNoti() {
+  repairFormulas();
   readAll(SH.TB).filter(t => t.trangthai === 'khongdoc').forEach(t => {
     const p = parseBank(t.tieude, t.noidung); if (!p) return;
     const st = notiStatus(p);
@@ -72,7 +73,7 @@ function handleNoti(b) {
   const when = b.ts ? new Date(+b.ts) : new Date();
   const row = { id: uid(), luc: Utilities.formatDate(when, TZ, "yyyy-MM-dd'T'HH:mm:ss"), app: b.app, tieude: title, noidung: text, sotien: p ? p.amt : '', taikhoan: p ? p.acct : '', trangthai: 'moi', giaodich: '', msg: '' };
   row.trangthai = notiStatus(p);
-  sheet(SH.TB).appendRow(HDR.ThongBao.map(k => row[k]));
+  sheet(SH.TB).appendRow(HDR.ThongBao.map(k => txt(row[k])));
   row._row = sheet(SH.TB).getLastRow();
   if (row.trangthai === 'moi') matchNotiToTx(row);
   return { ok: true, status: row.trangthai };

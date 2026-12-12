@@ -155,6 +155,7 @@ const HDR = {
   GiaoDich: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg'],
   Hoc: ['cum', 'nhom', 'diem'],
+  Xoa: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao', 'xoaluc'],
   LuuTru: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   Luat: ['tukhoa', 'nhom'],
   NhatKy: ['luc', 'loai', 'chitiet']
@@ -213,9 +214,11 @@ function findRow(name, id) {
   }
   return null;
 }
+// chuỗi bắt đầu bằng = + - @ sẽ bị Sheets hiểu là công thức (vd tiêu đề VPBank "- 70,000 đ"): thêm dấu nháy
+function txt(v) { return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }
 function setCells(name, row, obj) {
   const s = sheet(name), h = HDR[name];
-  for (const k in obj) { const j = h.indexOf(k); if (j >= 0) s.getRange(row, j + 1).setValue(obj[k]); }
+  for (const k in obj) { const j = h.indexOf(k); if (j >= 0) s.getRange(row, j + 1).setValue(txt(obj[k])); }
 }
 function normDay(v) { return v instanceof Date ? dayOf(v) : String(v).slice(0, 10); }
 
@@ -237,15 +240,15 @@ function learn(note, cat) {
     const r = idx[k + '\u0001' + c];
     if (r) s.getRange(r._row, 3).setValue((+r.diem || 0) + add[k][c] * 3); else fresh.push([k, c, add[k][c] * 3]);
   }
-  if (fresh.length) s.getRange(s.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh);
+  if (fresh.length) s.getRange(s.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh.map(r => [txt(r[0]), r[1], r[2]]));
 }
 
 // ---------- giao dịch ----------
 function addTx(items, source, ref) {
   const s = sheet(SH.GD), out = [];
   const rows = items.map(t => {
-    const r = { id: uid(), ngay: t.d, sotien: t.a, nhom: t.c, ghichu: t.n || '', nguon: source, taoluc: nowIso(), ref: ref || '', thongbao: t.tb || '' };
-    out.push(r); return HDR.GiaoDich.map(k => r[k]);
+    const r = { id: t.id || uid(), ngay: t.d, sotien: t.a, nhom: t.c, ghichu: t.n || '', nguon: source, taoluc: nowIso(), ref: ref || '', thongbao: t.tb || '' };
+    out.push(r); return HDR.GiaoDich.map(k => txt(r[k]));
   });
   if (rows.length) {
     const start = s.getLastRow() + 1;
@@ -253,6 +256,20 @@ function addTx(items, source, ref) {
     s.getRange(start, 2, rows.length, 1).setNumberFormat('@');
   }
   return out;
+}
+// Sửa một lần các ô chữ đã bị Sheets hiểu nhầm là công thức (#ERROR!): lấy lại chữ gốc từ công thức
+function repairFormulas() {
+  if (prop('FIX_F1')) return;
+  [[SH.TB, ['tieude', 'noidung', 'msg']], [SH.GD, ['ghichu']]].forEach(([name, cols]) => {
+    const s = sheet(name), n = s.getLastRow(); if (n < 2) return;
+    cols.forEach(k => {
+      const j = HDR[name].indexOf(k) + 1, rg = s.getRange(2, j, n - 1, 1), f = rg.getFormulas();
+      if (!f.some(r => r[0])) return;
+      const v = rg.getValues().map((r, i) => [f[i][0] ? "'" + String(f[i][0]).replace(/^=/, '') : r[0]]);
+      rg.setValues(v);
+    });
+  });
+  PROPS.setProperty('FIX_F1', '1');
 }
 // Chuyển dữ liệu cũ sang bộ 9 nhóm chi; khoản thu, vay/nợ dời sang tab LuuTru (không mất, không vào báo cáo). Chạy một lần.
 function migrateSpend() {
@@ -380,6 +397,7 @@ function notiStatus(p) {
 }
 // đọc lại các thông báo trước đây không đọc được (sau khi bộ đọc được sửa)
 function reparseNoti() {
+  repairFormulas();
   readAll(SH.TB).filter(t => t.trangthai === 'khongdoc').forEach(t => {
     const p = parseBank(t.tieude, t.noidung); if (!p) return;
     const st = notiStatus(p);
@@ -403,7 +421,7 @@ function handleNoti(b) {
   const when = b.ts ? new Date(+b.ts) : new Date();
   const row = { id: uid(), luc: Utilities.formatDate(when, TZ, "yyyy-MM-dd'T'HH:mm:ss"), app: b.app, tieude: title, noidung: text, sotien: p ? p.amt : '', taikhoan: p ? p.acct : '', trangthai: 'moi', giaodich: '', msg: '' };
   row.trangthai = notiStatus(p);
-  sheet(SH.TB).appendRow(HDR.ThongBao.map(k => row[k]));
+  sheet(SH.TB).appendRow(HDR.ThongBao.map(k => txt(row[k])));
   row._row = sheet(SH.TB).getLastRow();
   if (row.trangthai === 'moi') matchNotiToTx(row);
   return { ok: true, status: row.trangthai };
@@ -496,8 +514,15 @@ function api(b) {
       // khoản chưa có nhóm: trả lại để app hỏi anh chọn, không ghi bừa vào Others
       const need = (b.items || []).map((t, i) => (t && !t.c && isFinite(+t.a) ? i : -1)).filter(i => i >= 0);
       if (need.length) return { ok: false, err: 'cat', need };
-      const items = (b.items || []).filter(t => t && ViCore.CAT[t.c] && /^\d{4}-\d\d-\d\d$/.test(t.d) && isFinite(+t.a)).map(t => ({ d: t.d, a: Math.round(+t.a), c: t.c, n: String(t.n || '').slice(0, 300) }));
-      const rows = addTx(items, 'web', '');
+      // web có thể tự tạo id (để hoàn tác ngay); gửi lại cùng id thì không ghi đôi
+      const have = {}; readAll(SH.GD).forEach(r => have[r.id] = r);
+      const dup = [], items = [];
+      (b.items || []).filter(t => t && ViCore.CAT[t.c] && /^\d{4}-\d\d-\d\d$/.test(t.d) && isFinite(+t.a)).forEach(t => {
+        const id = /^[A-Za-z0-9_-]{6,40}$/.test(String(t.id || '')) ? String(t.id) : '';
+        if (id && have[id]) { dup.push(have[id]); return; }
+        items.push({ id: id, d: t.d, a: Math.round(+t.a), c: t.c, n: String(t.n || '').slice(0, 300) });
+      });
+      const rows = addTx(items, 'web', '').concat(dup);
       rows.forEach(r => matchTxToNoti(r));
       return { ok: true, rows: rows.map(pub) };
     });
@@ -515,7 +540,18 @@ function api(b) {
     });
     if (act === 'delete') return withLock(() => {
       const r = findRow(SH.GD, b.id); if (!r) return { ok: false, err: 'notfound' };
-      unlinkNoti(r); sheet(SH.GD).deleteRow(r._row); return { ok: true };
+      // không xoá hẳn: dời sang tab Xoa để còn hoàn tác (act restore)
+      unlinkNoti(r);
+      sheet('Xoa').appendRow(HDR.Xoa.map(k => txt(k === 'xoaluc' ? nowIso() : k === 'ngay' ? normDay(r.ngay) : r[k])));
+      sheet(SH.GD).deleteRow(r._row); return { ok: true };
+    });
+    if (act === 'restore') return withLock(() => {
+      const x = findRow('Xoa', b.id); if (!x) return { ok: false, err: 'notfound' };
+      if (findRow(SH.GD, b.id)) { sheet('Xoa').deleteRow(x._row); return { ok: true, row: pub(findRow(SH.GD, b.id)) }; }
+      const r = addTx([{ id: x.id, d: normDay(x.ngay), a: +x.sotien, c: x.nhom, n: x.ghichu }], x.nguon || 'web', x.ref)[0];
+      sheet('Xoa').deleteRow(x._row);
+      matchTxToNoti(r);
+      return { ok: true, row: pub(r) };
     });
     if (act === 'rules') return { ok: true, rules: readAll(SH.LUAT).map(r => [r.tukhoa, r.nhom]) };
     if (act === 'setRules') return withLock(() => {

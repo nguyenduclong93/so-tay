@@ -7,6 +7,7 @@ const HDR = {
   GiaoDich: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg'],
   Hoc: ['cum', 'nhom', 'diem'],
+  Xoa: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao', 'xoaluc'],
   LuuTru: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
   Luat: ['tukhoa', 'nhom'],
   NhatKy: ['luc', 'loai', 'chitiet']
@@ -65,9 +66,11 @@ function findRow(name, id) {
   }
   return null;
 }
+// chuỗi bắt đầu bằng = + - @ sẽ bị Sheets hiểu là công thức (vd tiêu đề VPBank "- 70,000 đ"): thêm dấu nháy
+function txt(v) { return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }
 function setCells(name, row, obj) {
   const s = sheet(name), h = HDR[name];
-  for (const k in obj) { const j = h.indexOf(k); if (j >= 0) s.getRange(row, j + 1).setValue(obj[k]); }
+  for (const k in obj) { const j = h.indexOf(k); if (j >= 0) s.getRange(row, j + 1).setValue(txt(obj[k])); }
 }
 function normDay(v) { return v instanceof Date ? dayOf(v) : String(v).slice(0, 10); }
 
@@ -89,15 +92,15 @@ function learn(note, cat) {
     const r = idx[k + '\u0001' + c];
     if (r) s.getRange(r._row, 3).setValue((+r.diem || 0) + add[k][c] * 3); else fresh.push([k, c, add[k][c] * 3]);
   }
-  if (fresh.length) s.getRange(s.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh);
+  if (fresh.length) s.getRange(s.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh.map(r => [txt(r[0]), r[1], r[2]]));
 }
 
 // ---------- giao dịch ----------
 function addTx(items, source, ref) {
   const s = sheet(SH.GD), out = [];
   const rows = items.map(t => {
-    const r = { id: uid(), ngay: t.d, sotien: t.a, nhom: t.c, ghichu: t.n || '', nguon: source, taoluc: nowIso(), ref: ref || '', thongbao: t.tb || '' };
-    out.push(r); return HDR.GiaoDich.map(k => r[k]);
+    const r = { id: t.id || uid(), ngay: t.d, sotien: t.a, nhom: t.c, ghichu: t.n || '', nguon: source, taoluc: nowIso(), ref: ref || '', thongbao: t.tb || '' };
+    out.push(r); return HDR.GiaoDich.map(k => txt(r[k]));
   });
   if (rows.length) {
     const start = s.getLastRow() + 1;
@@ -105,6 +108,20 @@ function addTx(items, source, ref) {
     s.getRange(start, 2, rows.length, 1).setNumberFormat('@');
   }
   return out;
+}
+// Sửa một lần các ô chữ đã bị Sheets hiểu nhầm là công thức (#ERROR!): lấy lại chữ gốc từ công thức
+function repairFormulas() {
+  if (prop('FIX_F1')) return;
+  [[SH.TB, ['tieude', 'noidung', 'msg']], [SH.GD, ['ghichu']]].forEach(([name, cols]) => {
+    const s = sheet(name), n = s.getLastRow(); if (n < 2) return;
+    cols.forEach(k => {
+      const j = HDR[name].indexOf(k) + 1, rg = s.getRange(2, j, n - 1, 1), f = rg.getFormulas();
+      if (!f.some(r => r[0])) return;
+      const v = rg.getValues().map((r, i) => [f[i][0] ? "'" + String(f[i][0]).replace(/^=/, '') : r[0]]);
+      rg.setValues(v);
+    });
+  });
+  PROPS.setProperty('FIX_F1', '1');
 }
 // Chuyển dữ liệu cũ sang bộ 9 nhóm chi; khoản thu, vay/nợ dời sang tab LuuTru (không mất, không vào báo cáo). Chạy một lần.
 function migrateSpend() {
