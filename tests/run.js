@@ -6,22 +6,26 @@ const code = fs.readFileSync(__dirname + '/../dist/Code.gs', 'utf8');
 const sheets = {}; const props = {}; const cache = {}; const sent = []; const triggers = [];
 let msgId = 100;
 // giống Sheets: chuỗi bắt đầu bằng = + - @ thành công thức lỗi, dấu nháy đầu bị ẩn
-const cell = x => (typeof x !== 'string' ? x : x[0] === "'" ? x.slice(1) : /^[=+\-@]/.test(x) ? '#ERROR!' : x);
+// giống Sheets: chuỗi dạng ngày/giờ bị đổi thành kiểu ngày theo múi giờ CỦA SHEET (ở đây cố ý để New York, khác giờ VN),
+// trừ cột đã định dạng chữ (@)
+const SHEET_TZ = 'America/New_York', TZOFF = { 'America/New_York': -5, 'Asia/Ho_Chi_Minh': 7 };
+const isStamp = x => /^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d)?$/.test(x);
+const cell = (x, text) => (typeof x !== 'string' ? x : x[0] === "'" ? x.slice(1) : /^[=+\-@]/.test(x) ? '#ERROR!' : !text && isStamp(x) ? new Date((x.length === 10 ? x + 'T00:00:00' : x) + '-05:00') : x);
 function mkSheet(name) {
-  const rows = [];
+  const rows = [], textCols = new Set();
   const s = {
     rows,
-    appendRow(r) { rows.push(r.map(cell)); },
+    appendRow(r) { rows.push(r.map((x, j) => cell(x, textCols.has(j + 1)))); },
     setFrozenRows() { },
     getLastRow() { return rows.length; },
     getRange(r, c, nr = 1, nc = 1) {
       return {
         getValues() { const out = []; for (let i = 0; i < nr; i++) { const row = rows[r - 1 + i] || []; out.push(Array.from({ length: nc }, (_, j) => row[c - 1 + j] ?? '')); } return out; },
-        setValues(v) { v.forEach((row, i) => { rows[r - 1 + i] = rows[r - 1 + i] || []; row.forEach((x, j) => rows[r - 1 + i][c - 1 + j] = cell(x)); }); },
+        setValues(v) { v.forEach((row, i) => { rows[r - 1 + i] = rows[r - 1 + i] || []; row.forEach((x, j) => rows[r - 1 + i][c - 1 + j] = cell(x, textCols.has(c + j))); }); },
         getFormulas() { const out = []; for (let i = 0; i < nr; i++) out.push(Array.from({ length: nc }, () => '')); return out; },
-        setValue(x) { rows[r - 1] = rows[r - 1] || []; rows[r - 1][c - 1] = cell(x); },
+        setValue(x) { rows[r - 1] = rows[r - 1] || []; rows[r - 1][c - 1] = cell(x, textCols.has(c)); },
         clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (rows[r - 1 + i]) rows[r - 1 + i][c - 1 + j] = ''; },
-        setNumberFormat() { }
+        setNumberFormat(f) { if (f === '@') for (let j = 0; j < nc; j++) textCols.add(c + j); }
       };
     },
     deleteRow(r) { rows.splice(r - 1, 1); },
@@ -30,12 +34,12 @@ function mkSheet(name) {
   return s;
 }
 const fmtDate = (d, tz, f) => {
-  const t = new Date(d.getTime() + 7 * 3600e3), p = n => String(n).padStart(2, '0');
+  const t = new Date(d.getTime() + (TZOFF[tz] ?? 7) * 3600e3), p = n => String(n).padStart(2, '0');
   return f.replace("yyyy", t.getUTCFullYear()).replace("MM", p(t.getUTCMonth() + 1)).replace("dd", p(t.getUTCDate())).replace("'T'", 'T').replace("HH", p(t.getUTCHours())).replace("mm", p(t.getUTCMinutes())).replace("ss", p(t.getUTCSeconds())).replace(/^H$/, String(t.getUTCHours()));
 };
 const ctx = {
   console,
-  SpreadsheetApp: { getActive: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = mkSheet(n)) }) },
+  SpreadsheetApp: { getActive: () => ({ getSpreadsheetTimeZone: () => SHEET_TZ, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = mkSheet(n)) }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => props[k] = v, setProperties: o => Object.assign(props, o), deleteProperty: k => delete props[k] }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => cache[k] = v }) },
   LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
@@ -217,6 +221,24 @@ const cases = [
   ['', 'Ghi nợ 89.000 VND tại SHOPEEPAY lúc 20:10', -89000, '']
 ];
 for (const [t, x, amt, nd] of cases) { const p = P(t, x); assert(p, x); assert.equal(p.amt, amt, x); if (nd) assert.equal(p.nd, nd, x); }
+// 12/12: Sheet đặt múi giờ khác giờ VN, giờ thông báo bị đọc thành "Sun Dec 13" -> khoản ngân hàng ghi ngày hỏng, biến khỏi app
+{ const r1 = rows('GiaoDich').find(r => r[5] === 'bank');
+  assert(/^\d{4}-\d\d-\d\d$/.test(r1[1]), 'khoản từ thông báo phải có ngày dạng yyyy-mm-dd, đang là ' + r1[1]);
+  const ls = api({ act: 'list', key: K, from: '2000-01-01', to: '9999-12-31' }).rows;
+  assert(ls.some(x => x.id === r1[0]), 'khoản ngân hàng phải hiện trong danh sách');
+  noti({ text: 'TK 123456789 -64,000 VND. ND: PHO' });
+  const pl = api({ act: 'pending', key: K }).rows.find(x => x.a === -64000);
+  assert(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(pl.luc), 'giờ khoản chờ đúng dạng, đang là ' + pl.luc);
+  // khoản cũ đã hỏng ngày: lần gọi đầu sau khi cập nhật tự sửa theo giờ thông báo
+  const tb = rows('ThongBao').find(r => r[0] === pl.id);
+  sheets.GiaoDich.rows.push(['hong1', 'Sun Dec 13', -64000, 'Ăn uống', 'PHO', 'bank', tb[1], pl.id, pl.id]);
+  sheets.GiaoDich.rows.push(['hong2', 'Sat Dec 12', -9000, 'Ăn uống', 'trà đá', 'web', new Date('2026-12-12T11:45:29-05:00'), '', '']);
+  assert(api({ act: 'list', key: K, from: '2000-01-01', to: '9999-12-31' }).rows.some(x => x.id === 'hong2'), 'ngày hỏng vẫn hiện (lấy ngày tạo)');
+  delete props.FIX_DAY; api({ act: 'meta', key: K });
+  const want = G('normDay')(tb[1]);
+  assert.equal(rows('GiaoDich').find(r => r[0] === 'hong1')[1], want);
+  assert.equal(rows('GiaoDich').find(r => r[0] === 'hong2')[1], '2026-12-12');
+  assert.equal(props.FIX_DAY, '1'); }
 assert.equal(sent.length, 0, 'không còn gọi Telegram');
 console.log('TẤT CẢ ĐỀU QUA: ' + rows('GiaoDich').length + ' giao dịch, ' + rows('ThongBao').length + ' thông báo');
 module.exports = { G, props, post, ctx, sheets };
