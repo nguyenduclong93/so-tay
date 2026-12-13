@@ -1,0 +1,87 @@
+name: Triển khai Apps Script
+# Mỗi lần main đổi phần máy chủ: gộp Code.gs, chạy thử, đẩy lên Apps Script "So tay"
+# và cập nhật đúng bản triển khai đang dùng (giữ nguyên địa chỉ web app).
+# Cần 2 secret do chủ tự thêm: CLASPRC_JSON (nội dung ~/.clasprc.json sau `clasp login`)
+# và ST_SCRIPT_ID (Mã tập lệnh trong Cài đặt dự án). Tuỳ chọn ST_DEPLOY_ID nếu có nhiều bản triển khai.
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**', 'core/**', 'scripts/build-gs.sh', '.github/workflows/apps-script.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: apps-script, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      SCRIPT_ID: ${{ secrets.ST_SCRIPT_ID }}
+      DEPLOY_ID: ${{ secrets.ST_DEPLOY_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Gộp Code.gs và chạy thử
+        run: |
+          sh scripts/build-gs.sh
+          node tests/run.js
+      - name: Kiểm khoá
+        id: ok
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "::notice::Chưa có secret CLASPRC_JSON / ST_SCRIPT_ID: chỉ chạy thử, chưa triển khai."
+            echo "go=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=1" >> "$GITHUB_OUTPUT"
+      - name: Chuẩn bị clasp
+        if: steps.ok.outputs.go == '1'
+        run: |
+          npm i -g @google/clasp@3.4.1 --silent
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"dist"}' "$SCRIPT_ID" > .clasp.json
+      - name: Tìm bản triển khai đang dùng
+        if: steps.ok.outputs.go == '1'
+        id: dep
+        run: |
+          clasp list-deployments --json > /tmp/dep.json
+          node -e '
+            const all = require("/tmp/dep.json").filter(d => d.versionNumber); // bỏ @HEAD
+            const want = process.env.DEPLOY_ID;
+            const pick = want ? all.filter(d => d.deploymentId === want) : all;
+            if (pick.length !== 1) {
+              console.error("Không chọn được bản triển khai (" + pick.length + "). Thêm secret ST_DEPLOY_ID. Danh sách:");
+              all.forEach(d => console.error(" - @" + d.versionNumber + " " + (d.description || "")));
+              process.exit(1);
+            }
+            const fs = require("fs"), o = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(o, "id=" + pick[0].deploymentId + "\n");
+            fs.appendFileSync(o, "old=" + pick[0].versionNumber + "\n");
+            console.log("Bản đang chạy: phiên bản " + pick[0].versionNumber);
+          '
+      - name: Đẩy mã và cập nhật bản triển khai
+        if: steps.ok.outputs.go == '1'
+        env:
+          MSG: ${{ github.event.head_commit.message || 'Chạy tay' }}
+        run: |
+          clasp push -f
+          DESC="$(printf '%s' "$MSG" | head -n1 | cut -c1-90) · ${GITHUB_SHA::7}"
+          clasp redeploy "${{ steps.dep.outputs.id }}" -d "$DESC"
+      - name: Kiểm web app còn chạy, hỏng thì quay về bản cũ
+        if: steps.ok.outputs.go == '1'
+        env:
+          DID: ${{ steps.dep.outputs.id }}
+          OLD: ${{ steps.dep.outputs.old }}
+        run: |
+          sleep 5
+          BODY="$(curl -sL --max-time 30 "https://script.google.com/macros/s/$DID/exec" || true)"
+          if printf '%s' "$BODY" | grep -q 'Sổ tay'; then echo "Web app chạy tốt."; exit 0; fi
+          echo "::error::Web app không trả lời đúng sau khi triển khai, quay về phiên bản $OLD."
+          printf '%s' "$BODY" | sed 's/<[^>]*>/ /g' | tr -s ' \n' | head -c 600; echo
+          clasp redeploy "$DID" -V "$OLD" -d "Quay về phiên bản $OLD (bản mới lỗi)"
+          exit 1
+      - name: Xoá khoá tạm
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" .clasp.json
