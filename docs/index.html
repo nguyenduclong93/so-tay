@@ -69,8 +69,8 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .htip{position:absolute;top:-4px;transform:translateX(-50%);background:#fff;color:#0b1d18;font-size:12px;font-weight:600;padding:4px 9px;border-radius:9px;white-space:nowrap;pointer-events:none;display:none;z-index:2}
 /* ngoài sinh hoạt */
 .fixed{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-/* điện thoại: một cột theo thứ tự thẻ chính, Gia đình/Others, Hôm nay, Mấy ngày trước */
-@media (max-width:599px){.cols{display:flex;flex-direction:column;gap:12px;margin:12px 0}.colA,.colB{display:contents}.cols .hero,.cols .fixed,.cols .card{margin:0}#hero{order:1}#fixed{order:2}#todayCard{order:3}#recent{order:4}#pendTop{order:5}}
+/* điện thoại: một cột theo thứ tự thẻ chính, Gia đình/Others, Hôm nay */
+@media (max-width:599px){.cols{display:flex;flex-direction:column;gap:12px;margin:12px 0}.colA,.colB{display:contents}.cols .hero,.cols .fixed,.cols .card{margin:0}#hero{order:1}#fixed{order:2}#todayCard{order:3}#pendTop{order:4}}
 .fx{background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);border:0;text-align:left;display:grid;gap:6px;align-content:start}
 .fx .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px}
 .fx .v{font-size:17px;font-weight:800}
@@ -114,7 +114,6 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .tag{font-size:11.5px;font-weight:700;color:var(--warn);display:inline-flex;gap:6px;align-items:center}
 .unread{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mute);padding:4px 4px}
 .unread span{flex:1;line-height:1.35}
-.more{display:block;width:100%;border:0;background:none;color:var(--acc);font:inherit;font-weight:700;font-size:13.5px;padding:10px 0 2px;text-align:left}
 .btn{border:0;border-radius:14px;min-height:44px;padding:0 18px;font-weight:700;background:var(--soft);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn.pri{background:var(--acc);color:var(--accInk)}.btn:disabled{opacity:.45}
 .btn.sm{min-height:38px;padding:0 13px;font-size:13.5px;border-radius:12px}
@@ -241,6 +240,14 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
  #v-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}#v-set.hide{display:none}#v-set .top,#v-set .setlead{grid-column:1/-1}
  #v-tx{max-width:760px}
 }
+/* Fold mở, trang Hôm nay: hàng trên thẻ chính + Gia đình/Others xếp dọc (cao bằng nhau), hàng dưới Hôm nay trải ngang, không chừa khoảng trống */
+@media (min-width:600px){
+ #v-home .cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"hero fixed" "today today" "pend pend";gap:14px;margin:12px 0}
+ #v-home .colA,#v-home .colB{display:contents}
+ #v-home .hero,#v-home .fixed,#v-home .card{margin:0}
+ #hero{grid-area:hero}#todayCard{grid-area:today}#pendTop{grid-area:pend}
+ #fixed{grid-area:fixed;grid-template-columns:1fr;grid-auto-rows:1fr}
+}
 /* Phản hồi khi chạm: nút co lại ngay lúc ngón tay chạm (dưới 0,1 giây), thả ra thì bật lại kiểu lò xo */
 button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .btn,.ib,.chip,.cpick,.seg button,nav.tabs>button,.pend .btn,.snack button,.lacts .btn{transition:transform .42s cubic-bezier(.3,1.6,.45,1),background-color .2s,color .2s}
@@ -273,7 +280,6 @@ nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius
    <button class="ib" id="setBtn" aria-label="Cài đặt"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   <div class="cols"><div class="colA">
   <div class="hero" id="hero"><div class="lab"><span>Đang mở sổ…</span></div><div class="ld" aria-label="Đang tải"><i></i><i></i><i></i><i></i></div><div class="lab"><span>Lần đầu cần vài giây, những lần sau hiện ngay</span></div></div>
-  <div class="card hide" id="recent"></div>
   </div><div class="colB"><div class="fixed" id="fixed"></div>
   <div class="card" id="todayCard"><div class="h2"><span>Hôm nay</span><span class="num" id="todaySum"></span></div><div id="todayList"><div class="sk"></div><div class="sk"></div></div></div><div id="pendTop"></div></div>
  </section>
@@ -625,11 +631,7 @@ function renderHome(){
  const td=ROWS.filter(r=>r.d===dkey(d)).sort((a,b)=>String(b.id).localeCompare(String(a.id)));
  $('todaySum').textContent=td.length?'−'+vnd(td.reduce((a,b)=>a+Math.abs(b.a),0)):'';
  $('todayList').innerHTML=td.length?td.map(rowHTML).join(''):'<div class="empty">Chưa ghi khoản nào hôm nay. Bấm nút xanh và nói.</div>';
- // mấy ngày trước (tối đa 6 ngày, 10 khoản): xem lại nhanh, khỏi chuyển tab
- const t0=dkey(d),lim=dkey(new Date(d.getFullYear(),d.getMonth(),d.getDate()-6)),old=ROWS.filter(r=>r.d<t0&&r.d>=lim).sort((a,b)=>b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id))).slice(0,10);
- const yd=dkey(new Date(d.getFullYear(),d.getMonth(),d.getDate()-1));let lastD='',rh='';
- for(const r of old){if(r.d!==lastD){lastD=r.d;const dt=new Date(r.d+'T00:00:00'),sum=ROWS.filter(x=>x.d===r.d).reduce((a,x)=>a+Math.abs(x.a),0);rh+=`<div class="day"><span>${r.d===yd?'Hôm qua':WD[dt.getDay()]+', '+dt.getDate()+'/'+(dt.getMonth()+1)}</span><span class="num">−${vnd(sum)}</span></div>`}rh+=rowHTML(r)}
- $('recent').innerHTML=old.length?`<div class="h2"><span>Mấy ngày trước</span></div>${rh}<button class="more" data-go="tx">Xem tất cả giao dịch ›</button>`:'';$('recent').classList.toggle('hide',!old.length);
+
  NEW=new Set();
 }
 $('fixed').onclick=e=>{const b=e.target.closest('[data-fx]');if(!b)return;if(b.dataset.fx==='Others'&&!showO){showO=true;localStorage.setItem('st.showO','1');renderHome();return}mode='m';per=CURM();openCat(b.dataset.fx)};
