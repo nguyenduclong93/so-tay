@@ -69,6 +69,8 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .htip{position:absolute;top:-4px;transform:translateX(-50%);background:#fff;color:#0b1d18;font-size:12px;font-weight:600;padding:4px 9px;border-radius:9px;white-space:nowrap;pointer-events:none;display:none;z-index:2}
 /* ngoài sinh hoạt */
 .fixed{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+/* điện thoại: một cột theo thứ tự thẻ chính, Gia đình/Others, Hôm nay, Mấy ngày trước */
+@media (max-width:599px){.cols{display:flex;flex-direction:column;gap:12px;margin:12px 0}.colA,.colB{display:contents}.cols .hero,.cols .fixed,.cols .card{margin:0}#hero{order:1}#fixed{order:2}#todayCard{order:3}#recent{order:4}#pendTop{order:5}}
 .fx{background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);border:0;text-align:left;display:grid;gap:6px;align-content:start}
 .fx .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px}
 .fx .v{font-size:17px;font-weight:800}
@@ -111,7 +113,8 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 @media (max-width:370px){.pin{bottom:calc(100px + env(safe-area-inset-bottom));padding:0 6px}.pgrid{gap:5px;padding:8px 8px 0}.pc{font-size:10.5px;letter-spacing:-.01em;padding:0}}
 .tag{font-size:11.5px;font-weight:700;color:var(--warn);display:inline-flex;gap:6px;align-items:center}
 .unread{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mute);padding:4px 4px}
-.unread span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unread span{flex:1;line-height:1.35}
+.more{display:block;width:100%;border:0;background:none;color:var(--acc);font:inherit;font-weight:700;font-size:13.5px;padding:10px 0 2px;text-align:left}
 .btn{border:0;border-radius:14px;min-height:44px;padding:0 18px;font-weight:700;background:var(--soft);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn.pri{background:var(--acc);color:var(--accInk)}.btn:disabled{opacity:.45}
 .btn.sm{min-height:38px;padding:0 13px;font-size:13.5px;border-radius:12px}
@@ -235,7 +238,7 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
  .snack{left:calc(50% + 40px);bottom:calc(16px + var(--trayH,0px) + env(safe-area-inset-bottom))}
  .pin{left:auto;right:12px;transform:none;bottom:calc(12px + env(safe-area-inset-bottom));width:min(460px,calc(100% - 104px));padding:0}
  .lacts{max-width:none;justify-content:space-between}.lacts .btn{flex:0 0 min(42%,300px)}
- #v-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}#v-set.hide{display:none}#v-set .top{grid-column:1/-1}
+ #v-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}#v-set.hide{display:none}#v-set .top,#v-set .setlead{grid-column:1/-1}
  #v-tx{max-width:760px}
 }
 /* Phản hồi khi chạm: nút co lại ngay lúc ngón tay chạm (dưới 0,1 giây), thả ra thì bật lại kiểu lò xo */
@@ -267,11 +270,12 @@ nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius
  <div id="pin" class="pin hide" aria-label="Khoản ngân hàng chưa ghi"></div>
  <section id="v-home" class="view">
   <div class="top"><div><h1>Sổ tay</h1><div class="sub"><span id="today"></span> · <span class="sync" id="sync"><i></i><span>đang đồng bộ</span></span></div></div>
-   <button class="ib" id="typeBtn" aria-label="Gõ thay vì nói"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg></button></div>
-  <div class="cols"><div class="colA"><div id="pendTop"></div>
+   <button class="ib" id="setBtn" aria-label="Cài đặt"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  <div class="cols"><div class="colA">
   <div class="hero" id="hero"><div class="lab"><span>Đang mở sổ…</span></div><div class="ld" aria-label="Đang tải"><i></i><i></i><i></i><i></i></div><div class="lab"><span>Lần đầu cần vài giây, những lần sau hiện ngay</span></div></div>
+  <div class="card hide" id="recent"></div>
   </div><div class="colB"><div class="fixed" id="fixed"></div>
-  <div class="card"><div class="h2"><span>Hôm nay</span><span class="num" id="todaySum"></span></div><div id="todayList"><div class="sk"></div><div class="sk"></div></div></div></div>
+  <div class="card" id="todayCard"><div class="h2"><span>Hôm nay</span><span class="num" id="todaySum"></span></div><div id="todayList"><div class="sk"></div><div class="sk"></div></div></div><div id="pendTop"></div></div>
  </section>
 
  <section id="v-rp" class="view hide">
@@ -288,22 +292,24 @@ nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius
  </section>
 
  <section id="v-set" class="view hide">
-  <div class="top"><h1>Cài đặt</h1></div>
+  <div class="top"><div style="display:flex;align-items:center;gap:10px"><button class="ib" data-go="home" aria-label="Quay lại"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Cài đặt</h1></div></div>
+  <p class="s mute setlead">Những thứ chỉ cần chỉnh một lần. Bình thường anh không phải vào đây.</p>
   <div class="card">
-   <div class="h2"><span>Luật riêng: từ khoá → nhóm</span></div>
-   <p class="s mute" style="margin:-6px 0 8px">Ưu tiên hơn luật có sẵn. Ví dụ: "pickleball" → Giải trí &amp; Du lịch.</p>
+   <div class="h2"><span>Từ khoá tự xếp nhóm</span></div>
+   <p class="s mute" style="margin:-6px 0 8px">Câu nói hoặc nội dung chuyển khoản có từ này thì app tự xếp vào nhóm anh chọn, không hỏi lại. Chỉ cần thêm khi app hay đoán sai. Ví dụ: "pickleball" → Giải trí.</p>
    <div id="rules"></div>
-   <div class="foot" style="margin-top:10px"><button class="btn ghost" id="addrule">+ Thêm luật</button><button class="btn pri" id="saverules">Lưu luật</button></div>
+   <div class="foot" style="margin-top:10px"><button class="btn ghost" id="addrule">+ Thêm từ khoá</button><button class="btn pri" id="saverules">Lưu</button></div>
   </div>
   <div class="card">
-   <div class="h2"><span>Tài khoản ngân hàng</span></div>
-   <div class="fld"><label for="cpers">Số tài khoản cá nhân (tính, 4 số cuối là đủ)</label><input id="cpers" inputmode="numeric"></div>
-   <div class="fld"><label for="cwork">Số tài khoản công việc (bỏ qua)</label><input id="cwork" inputmode="numeric"></div>
-   <div class="fld"><label for="cask">Hỏi lại sau bao nhiêu phút nếu chưa ghi</label><input id="cask" inputmode="numeric"></div>
+   <div class="h2"><span>Thông báo ngân hàng</span></div>
+   <p class="s mute" style="margin:-6px 0 8px">App đọc thông báo VPBank trên điện thoại. Chỉ tài khoản cá nhân được tính vào chi tiêu.</p>
+   <div class="fld"><label for="cpers">Tài khoản cá nhân, tính chi tiêu (vài số cuối)</label><input id="cpers" inputmode="numeric"></div>
+   <div class="fld"><label for="cwork">Tài khoản công việc, không tính (vài số cuối)</label><input id="cwork" inputmode="numeric"></div>
+   <div class="fld"><label for="cask">Khoản chưa ghi thì nhắc sau bao nhiêu phút</label><input id="cask" inputmode="numeric"></div>
    <button class="btn pri wide" id="savecfg">Lưu</button>
   </div>
-  <div class="card s mute">Dữ liệu gốc nằm trong Google Sheet của anh. Máy này giữ một bản sao để mở nhanh và nhớ khoá đăng nhập.
-   <div class="foot"><button class="btn ghost" id="logout">Đăng xuất máy này</button><button class="btn ghost hide" id="appset">Cài đặt app Android</button></div></div>
+  <div class="card s mute"><div class="h2" style="color:var(--ink)"><span>Dữ liệu</span></div>Sổ gốc nằm trong Google Sheet của anh. Máy này chỉ giữ một bản sao để mở nhanh. <span id="ver"></span>
+   <div class="foot"><button class="btn ghost" id="logout">Đăng xuất máy này</button><button class="btn ghost hide" id="appset">Kết nối lại app Android</button></div></div>
  </section>
 </main>
 
@@ -314,7 +320,7 @@ nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius
  <button data-v="rp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Báo cáo</button>
  <span class="micwrap"><button class="micbtn" id="mic" aria-label="Nói để ghi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span class="miclab" aria-hidden="true">Nói</span></span>
  <button data-v="tx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Giao dịch</button>
- <button data-v="set"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Cài đặt</button>
+ <button id="typeBtn" aria-label="Gõ thay vì nói"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg>Gõ</button>
 </nav>
 
 <div class="listen hide" id="listen" role="dialog" aria-label="Đang nghe">
@@ -358,6 +364,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
+const VER='13/12/2026 (gọn Fold, Cài đặt mới)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -510,6 +517,8 @@ $('lcancel').onclick=closeListen;
 $('lsave').onclick=()=>{const t=heard;closeListen();if(t.trim())saveText(t)}; // lưu luôn chữ đang có, không chờ nhận diện xong
 $('mic').onclick=()=>{if(!canMic){openType();return}startMic()};
 $('typeBtn').onclick=()=>openType();
+$('setBtn').onclick=()=>show('set');
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
 function openType(pre){openSheet(`<h3>Gõ khoản chi</h3><p class="lead">Ví dụ: ăn trưa 45k và gửi xe 5k</p><div class="fld"><textarea id="tt" enterkeyhint="send" aria-label="Khoản chi">${esc(pre||'')}</textarea></div><button class="btn pri wide" id="tgo">Ghi</button>`);
  const t=$('tt');setTimeout(()=>t.focus(),60);t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('tgo').click()}};$('tgo').onclick=()=>{const v=t.value.trim();if(!v)return;closeSheet();saveText(v)}}
 const catGrid=()=>`<div class="cgrid" id="cg">${CATS.map(([n])=>`<button class="cpick" data-c="${esc(n)}">${ico(n)}${esc(n)}</button>`).join('')}</div>`;
@@ -616,6 +625,11 @@ function renderHome(){
  const td=ROWS.filter(r=>r.d===dkey(d)).sort((a,b)=>String(b.id).localeCompare(String(a.id)));
  $('todaySum').textContent=td.length?'−'+vnd(td.reduce((a,b)=>a+Math.abs(b.a),0)):'';
  $('todayList').innerHTML=td.length?td.map(rowHTML).join(''):'<div class="empty">Chưa ghi khoản nào hôm nay. Bấm nút xanh và nói.</div>';
+ // mấy ngày trước (tối đa 6 ngày, 10 khoản): xem lại nhanh, khỏi chuyển tab
+ const t0=dkey(d),lim=dkey(new Date(d.getFullYear(),d.getMonth(),d.getDate()-6)),old=ROWS.filter(r=>r.d<t0&&r.d>=lim).sort((a,b)=>b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id))).slice(0,10);
+ const yd=dkey(new Date(d.getFullYear(),d.getMonth(),d.getDate()-1));let lastD='',rh='';
+ for(const r of old){if(r.d!==lastD){lastD=r.d;const dt=new Date(r.d+'T00:00:00'),sum=ROWS.filter(x=>x.d===r.d).reduce((a,x)=>a+Math.abs(x.a),0);rh+=`<div class="day"><span>${r.d===yd?'Hôm qua':WD[dt.getDay()]+', '+dt.getDate()+'/'+(dt.getMonth()+1)}</span><span class="num">−${vnd(sum)}</span></div>`}rh+=rowHTML(r)}
+ $('recent').innerHTML=old.length?`<div class="h2"><span>Mấy ngày trước</span></div>${rh}<button class="more" data-go="tx">Xem tất cả giao dịch ›</button>`:'';$('recent').classList.toggle('hide',!old.length);
  NEW=new Set();
 }
 $('fixed').onclick=e=>{const b=e.target.closest('[data-fx]');if(!b)return;if(b.dataset.fx==='Others'&&!showO){showO=true;localStorage.setItem('st.showO','1');renderHome();return}mode='m';per=CURM();openCat(b.dataset.fx)};
@@ -829,7 +843,7 @@ $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.data
 // Vuốt ngang để đổi tab (điện thoại): trang chạy theo ngón tay, thả quá 1/4 màn hoặc vuốt nhanh thì sang tab kế.
 (()=>{let x0,y0,t0,lock=null,dx=0,el=null;const NO='.hfig,.chips,.pin,.bars,.cal,input,textarea,select,.sheet,.listen,nav';
  const main=document.querySelector('main');
- main.addEventListener('touchstart',e=>{if(innerWidth>=600||e.touches.length>1||e.target.closest(NO)||!$('scrim').classList.contains('hide')){x0=null;return}
+ main.addEventListener('touchstart',e=>{if(innerWidth>=600||view==='set'||e.touches.length>1||e.target.closest(NO)||!$('scrim').classList.contains('hide')){x0=null;return}
   x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=performance.now();lock=null;dx=0;el=$('v-'+view)},{passive:true});
  main.addEventListener('touchmove',e=>{if(x0==null)return;const t=e.touches[0],ddx=t.clientX-x0,ddy=t.clientY-y0;
   if(lock===null&&Math.hypot(ddx,ddy)>10)lock=Math.abs(ddx)>Math.abs(ddy)*1.3?'x':'y';
@@ -843,6 +857,7 @@ $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.data
 })();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 
+$('ver').textContent='Bản web '+VER+'.';
 loadCache();overlay();pump();
 if(!RULES)call('rules').then(j=>{RULES=j.rules;try{localStorage.setItem('st.rules',JSON.stringify(RULES))}catch(e){}}).catch(()=>{});
 const p0=qs.get('p')||hs.get('p');
@@ -851,7 +866,7 @@ sync();
 // Khung app lưu sẵn trên máy (cả trong app Android): mở không phải chờ mạng.
 // Có bản web mới thì tải ngầm; nếu anh chưa chạm gì thì nạp lại ngay, không thì lần mở app sau sẽ dùng bản mới.
 if('serviceWorker' in navigator){let touched=false,fresh=false;addEventListener('pointerdown',()=>touched=true,{once:true});
- navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='new')return;fresh=true;if(!touched&&performance.now()<4000)location.reload()});
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='new')return;fresh=true;if(!touched&&performance.now()<4000)location.reload();else if(!$('snack').classList.contains('on'))snack('Có bản mới của app','Cập nhật',()=>location.reload(),15000)});
  document.addEventListener('visibilitychange',()=>{if(fresh&&document.visibilityState==='visible')location.reload()});
  navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
