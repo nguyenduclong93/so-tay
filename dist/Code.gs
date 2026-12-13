@@ -220,7 +220,27 @@ function setCells(name, row, obj) {
   const s = sheet(name), h = HDR[name];
   for (const k in obj) { const j = h.indexOf(k); if (j >= 0) s.getRange(row, j + 1).setValue(txt(obj[k])); }
 }
-function normDay(v) { return v instanceof Date ? dayOf(v) : String(v).slice(0, 10); }
+// Ô ngày giờ: Sheets tự đổi chuỗi "2026-12-12T12:54:02" thành kiểu ngày theo MÚI GIỜ CỦA SHEET (có thể khác giờ VN).
+// Đọc lại phải định dạng theo đúng múi giờ đó mới ra lại đúng chữ đã ghi; String(Date) sẽ ra "Sun Dec 13" và lệch ngày.
+let SSTZ_ = '';
+function sheetTz() { if (!SSTZ_) { try { SSTZ_ = ss().getSpreadsheetTimeZone() || TZ; } catch (e) { SSTZ_ = TZ; } } return SSTZ_; }
+function stamp(v) { return Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, sheetTz(), "yyyy-MM-dd'T'HH:mm:ss") : String(v == null ? '' : v); }
+function normDay(v) { return stamp(v).slice(0, 10); }
+const isDay = s => /^\d{4}-\d\d-\d\d$/.test(s);
+// Sửa một lần các khoản bị ghi ngày hỏng (vd "Sun Dec 13") khiến app không thấy: lấy ngày từ thông báo ngân hàng, không có thì ngày tạo
+function repairDays() {
+  if (prop('FIX_DAY')) return 0;
+  let n = 0;
+  readAll(SH.GD).forEach(r => {
+    if (isDay(normDay(r.ngay))) return;
+    const t = r.thongbao ? findRow(SH.TB, r.thongbao) : null, d = normDay(t ? t.luc : r.taoluc);
+    if (!isDay(d)) return;
+    setCells(SH.GD, r._row, { ngay: d }); sheet(SH.GD).getRange(r._row, 2).setNumberFormat('@'); n++;
+  });
+  if (n) log('sua-ngay', n + ' khoản');
+  PROPS.setProperty('FIX_DAY', '1');
+  return n;
+}
 
 // Luật riêng + bộ nhớ học, nạp vào lõi bóc tách
 function loadBrain() {
@@ -252,8 +272,8 @@ function addTx(items, source, ref) {
   });
   if (rows.length) {
     const start = s.getLastRow() + 1;
+    s.getRange(start, 2, rows.length, 1).setNumberFormat('@'); // định dạng chữ TRƯỚC khi ghi, để ngày không bị đổi kiểu
     s.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
-    s.getRange(start, 2, rows.length, 1).setNumberFormat('@');
   }
   return out;
 }
@@ -437,14 +457,14 @@ function handleNoti(b) {
 // Gộp khoản nói/gõ với thông báo ngân hàng: cùng số tiền, cùng chiều, ngày lệch tối đa 1;
 // nhiều ứng viên thì chọn khoản gần giờ nhất (giờ nhập tay so với giờ thông báo). Gộp sai thì xoá/sửa khoản là tách ra.
 function gapMs(tx, tb) {
-  const tn = Date.parse(String(tb.luc)), te = Date.parse(String(tx.taoluc || ''));
-  const sameDay = String(tx.ngay).slice(0, 10) === String(tb.luc).slice(0, 10);
+  const tn = Date.parse(stamp(tb.luc)), te = Date.parse(stamp(tx.taoluc));
+  const sameDay = normDay(tx.ngay) === normDay(tb.luc);
   if (!isNaN(tn) && !isNaN(te) && sameDay) return Math.abs(te - tn);
-  return 864e5 + Math.abs(Date.parse(normDay(tx.ngay)) - Date.parse(String(tb.luc).slice(0, 10)));
+  return 864e5 + Math.abs(Date.parse(normDay(tx.ngay)) - Date.parse(normDay(tb.luc)));
 }
 function nearest(arr, f) { return arr.reduce((a, b) => (f(b) < f(a) ? b : a)); }
 function matchNotiToTx(tb) {
-  const day = String(tb.luc).slice(0, 10), amt = +tb.sotien;
+  const day = normDay(tb.luc), amt = +tb.sotien;
   const cands = readAll(SH.GD).filter(r => !r.thongbao && (r.nguon === 'tele' || r.nguon === 'web') && Math.abs(+r.sotien) === Math.abs(amt) && Math.sign(+r.sotien) === Math.sign(amt) && Math.abs(new Date(normDay(r.ngay)) - new Date(day)) <= 864e5);
   if (!cands.length) return false;
   const r = nearest(cands, x => gapMs(x, tb));
@@ -454,7 +474,7 @@ function matchNotiToTx(tb) {
 }
 function matchTxToNoti(tx) {
   const amt = +tx.sotien;
-  const cands = readAll(SH.TB).filter(t => (t.trangthai === 'moi' || t.trangthai === 'dahoi') && +t.sotien === amt && Math.abs(new Date(String(t.luc).slice(0, 10)) - new Date(tx.ngay)) <= 864e5);
+  const cands = readAll(SH.TB).filter(t => (t.trangthai === 'moi' || t.trangthai === 'dahoi') && +t.sotien === amt && Math.abs(new Date(normDay(t.luc)) - new Date(normDay(tx.ngay))) <= 864e5);
   if (!cands.length) return false;
   const t = nearest(cands, x => gapMs(tx, x));
   setCells(SH.TB, t._row, { trangthai: 'khop', giaodich: tx.id });
@@ -473,7 +493,7 @@ function notiToTx(tb, cat, note, amtHint) {
   // số tiền: từ thông báo; thông báo không đọc được thì lấy số anh nói; không có thì không ghi (tránh khoản 0đ)
   const amt = -Math.abs(+tb.sotien || +p.amt || +amtHint || 0);
   if (!amt) return null;
-  const r = addTx([{ d: String(tb.luc).slice(0, 10), a: amt, c: cat, n: note || p.nd || '', tb: tb.id }], 'bank', tb.id)[0];
+  const r = addTx([{ d: normDay(tb.luc), a: amt, c: cat, n: note || p.nd || '', tb: tb.id }], 'bank', tb.id)[0];
   setCells(SH.TB, tb._row, { trangthai: 'khop', giaodich: r.id });
   if (note || p.nd) learn(note || p.nd, cat); // nhớ cả tên cửa hàng trong nội dung chuyển khoản
   return r;
@@ -496,7 +516,8 @@ function authed(b) {
   return false;
 }
 
-function pub(r) { return { id: r.id, d: normDay(r.ngay), a: +r.sotien, c: ViCore.remap(String(r.nhom)), n: r.ghichu, s: r.nguon, b: r.thongbao ? 1 : 0 }; }
+// ngày hỏng thì lấy ngày tạo, để khoản không bao giờ biến khỏi app
+function pub(r) { const d = normDay(r.ngay); return { id: r.id, d: isDay(d) ? d : normDay(r.taoluc), a: +r.sotien, c: ViCore.remap(String(r.nhom)), n: r.ghichu, s: r.nguon, b: r.thongbao ? 1 : 0 }; }
 
 function api(b) {
   if (!authed(b)) {
@@ -505,6 +526,7 @@ function api(b) {
     return { ok: false, err: 'auth' };
   }
   const act = b.act || b.api;
+  if (!prop('FIX_DAY')) try { withLock(repairDays); } catch (e) { log('sua-ngay-loi', e.stack || e); }
   try {
     // một lượt cho lần mở app: meta + list + pending (Apps Script khởi động nguội chậm, gọi gộp nhanh hơn 3 lượt)
     if (act === 'boot') {
@@ -572,7 +594,7 @@ function api(b) {
       withLock(reparseNoti);
       const L = loadBrain();
       // g = nhóm đoán từ nội dung chuyển khoản, để nút "Ghi <nhóm>" trên thông báo
-      return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
+      return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: stamp(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
     }
     if (act === 'resolve') return withLock(() => {
       const t = findRow(SH.TB, b.id); if (!t) return { ok: false };

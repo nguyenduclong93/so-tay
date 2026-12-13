@@ -72,7 +72,27 @@ function setCells(name, row, obj) {
   const s = sheet(name), h = HDR[name];
   for (const k in obj) { const j = h.indexOf(k); if (j >= 0) s.getRange(row, j + 1).setValue(txt(obj[k])); }
 }
-function normDay(v) { return v instanceof Date ? dayOf(v) : String(v).slice(0, 10); }
+// Ô ngày giờ: Sheets tự đổi chuỗi "2026-12-12T12:54:02" thành kiểu ngày theo MÚI GIỜ CỦA SHEET (có thể khác giờ VN).
+// Đọc lại phải định dạng theo đúng múi giờ đó mới ra lại đúng chữ đã ghi; String(Date) sẽ ra "Sun Dec 13" và lệch ngày.
+let SSTZ_ = '';
+function sheetTz() { if (!SSTZ_) { try { SSTZ_ = ss().getSpreadsheetTimeZone() || TZ; } catch (e) { SSTZ_ = TZ; } } return SSTZ_; }
+function stamp(v) { return Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, sheetTz(), "yyyy-MM-dd'T'HH:mm:ss") : String(v == null ? '' : v); }
+function normDay(v) { return stamp(v).slice(0, 10); }
+const isDay = s => /^\d{4}-\d\d-\d\d$/.test(s);
+// Sửa một lần các khoản bị ghi ngày hỏng (vd "Sun Dec 13") khiến app không thấy: lấy ngày từ thông báo ngân hàng, không có thì ngày tạo
+function repairDays() {
+  if (prop('FIX_DAY')) return 0;
+  let n = 0;
+  readAll(SH.GD).forEach(r => {
+    if (isDay(normDay(r.ngay))) return;
+    const t = r.thongbao ? findRow(SH.TB, r.thongbao) : null, d = normDay(t ? t.luc : r.taoluc);
+    if (!isDay(d)) return;
+    setCells(SH.GD, r._row, { ngay: d }); sheet(SH.GD).getRange(r._row, 2).setNumberFormat('@'); n++;
+  });
+  if (n) log('sua-ngay', n + ' khoản');
+  PROPS.setProperty('FIX_DAY', '1');
+  return n;
+}
 
 // Luật riêng + bộ nhớ học, nạp vào lõi bóc tách
 function loadBrain() {
@@ -104,8 +124,8 @@ function addTx(items, source, ref) {
   });
   if (rows.length) {
     const start = s.getLastRow() + 1;
+    s.getRange(start, 2, rows.length, 1).setNumberFormat('@'); // định dạng chữ TRƯỚC khi ghi, để ngày không bị đổi kiểu
     s.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
-    s.getRange(start, 2, rows.length, 1).setNumberFormat('@');
   }
   return out;
 }
