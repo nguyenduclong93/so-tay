@@ -6,7 +6,8 @@ function authed(b) {
   return false;
 }
 
-function pub(r) { return { id: r.id, d: normDay(r.ngay), a: +r.sotien, c: ViCore.remap(String(r.nhom)), n: r.ghichu, s: r.nguon, b: r.thongbao ? 1 : 0 }; }
+// ngày hỏng thì lấy ngày tạo, để khoản không bao giờ biến khỏi app
+function pub(r) { const d = normDay(r.ngay); return { id: r.id, d: isDay(d) ? d : normDay(r.taoluc), a: +r.sotien, c: ViCore.remap(String(r.nhom)), n: r.ghichu, s: r.nguon, b: r.thongbao ? 1 : 0 }; }
 
 function api(b) {
   if (!authed(b)) {
@@ -15,6 +16,7 @@ function api(b) {
     return { ok: false, err: 'auth' };
   }
   const act = b.act || b.api;
+  if (!prop('FIX_DAY')) try { withLock(repairDays); } catch (e) { log('sua-ngay-loi', e.stack || e); }
   try {
     // một lượt cho lần mở app: meta + list + pending (Apps Script khởi động nguội chậm, gọi gộp nhanh hơn 3 lượt)
     if (act === 'boot') {
@@ -82,7 +84,7 @@ function api(b) {
       withLock(reparseNoti);
       const L = loadBrain();
       // g = nhóm đoán từ nội dung chuyển khoản, để nút "Ghi <nhóm>" trên thông báo
-      return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: String(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
+      return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: stamp(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
     }
     if (act === 'resolve') return withLock(() => {
       const t = findRow(SH.TB, b.id); if (!t) return { ok: false };
