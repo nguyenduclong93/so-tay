@@ -475,10 +475,10 @@ const startDefault=()=>{const d=NOW();return (d.getFullYear()-1)+'-'+pad(d.getMo
 function setSync(busy,msg){$('sync').classList.toggle('busy',!!busy);$('sync').lastElementChild.textContent=msg}
 // Đồng bộ: lần đầu hoặc sau 12 giờ thì tải đủ 1 năm; còn lại chỉ tải 2 tháng gần nhất + khoản chờ (nhẹ, nhanh).
 // Không đổi gì thì không vẽ lại trang để khỏi giật.
-let syncing=null,NOBOOT=Date.now()-(+localStorage.getItem('st.noboot')||0)<6*36e5;
+let lastSync=0,syncing=null,NOBOOT=Date.now()-(+localStorage.getItem('st.noboot')||0)<6*36e5;
 function sync(){return syncing||(syncing=doSync().finally(()=>syncing=null))}
 async function doSync(){
- setSync(1,'đang đồng bộ');
+ setSync(1,'đang đồng bộ');lastSync=Date.now();
  const sig=()=>ROWS.length+'|'+PEND.length+'|'+JSON.stringify(ROWS.slice(-30))+JSON.stringify(PEND);
  try{const before=META?sig():'',quick=META&&FULL&&Date.now()-FULL<12*36e5,g0=DONE;
   const d=NOW(),q=dkey(new Date(d.getFullYear(),d.getMonth()-1,1)),from=quick?q:(FROM&&FROM<startDefault()?FROM:startDefault());
@@ -858,6 +858,17 @@ $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.data
  main.addEventListener('touchcancel',()=>{if(el){el.style.transform=el.style.opacity=''}x0=null});
 })();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+// Mở lại app là tự đồng bộ. App Android không báo cho trang biết khi anh quay lại app, nên trang tự nhận ra:
+// đồng hồ 5 giây bị "hụt" (máy đã tạm dừng trang) hoặc trang vừa được chọn lại thì đồng bộ ngay.
+// Trong lúc anh đang dùng thì cứ 45 giây cập nhật một lần, để khoản ngân hàng mới tự hiện ra.
+let lastTick=Date.now(),lastTouch=Date.now(),hadFocus=document.hasFocus();
+const wake=()=>{if(Date.now()-lastSync>8000)sync()};
+window.onAppResume=wake; // để bản app Android sau gọi thẳng khi mở lại app
+addEventListener('pointerdown',()=>lastTouch=Date.now(),{passive:true,capture:true});
+addEventListener('focus',wake);addEventListener('pageshow',wake);document.addEventListener('resume',wake);
+setInterval(()=>{const n=Date.now(),gap=n-lastTick,f=document.hasFocus();lastTick=n;
+ if(gap>15000||(f&&!hadFocus)){hadFocus=f;return wake()}hadFocus=f;
+ if(document.visibilityState==='visible'&&n-lastTouch<18e4&&n-lastSync>45e3)sync()},5000);
 
 $('ver').textContent='Bản web '+VER+'.';
 loadCache();overlay();pump();
