@@ -5,6 +5,7 @@ const code = fs.readFileSync(__dirname + '/../dist/Code.gs', 'utf8');
 // ---- Google giả lập ----
 const sheets = {}; const props = {}; const cache = {}; const sent = []; const triggers = [];
 let msgId = 100;
+const fbGot = []; let fbDown = false;
 // giống Sheets: chuỗi bắt đầu bằng = + - @ thành công thức lỗi, dấu nháy đầu bị ẩn
 // giống Sheets: chuỗi dạng ngày/giờ bị đổi thành kiểu ngày theo múi giờ CỦA SHEET (ở đây cố ý để New York, khác giờ VN),
 // trừ cột đã định dạng chữ (@)
@@ -57,6 +58,11 @@ const ctx = {
   },
   UrlFetchApp: {
     fetch(url, opt) {
+      if (url.startsWith('https://fb.test/')) {
+        const body = JSON.parse(opt.payload); fbGot.push(body);
+        const code = fbDown ? 500 : 200, txt = fbDown ? 'loi' : JSON.stringify({ ok: body.k === 'fbkey', nhan: body.rows.length });
+        return { getResponseCode: () => code, getContentText: () => txt };
+      }
       const m = /bot([^/]+)\/(\w+)/.exec(url), method = m[2], body = opt && opt.payload ? JSON.parse(opt.payload) : {};
       let res = { ok: true, result: true };
       if (method === 'getMe') res = m[1].startsWith('123456') ? { ok: true, result: { username: 'sotay_test_bot' } } : { ok: false };
@@ -239,6 +245,34 @@ for (const [t, x, amt, nd] of cases) { const p = P(t, x); assert(p, x); assert.e
   assert.equal(rows('GiaoDich').find(r => r[0] === 'hong1')[1], want);
   assert.equal(rows('GiaoDich').find(r => r[0] === 'hong2')[1], '2026-12-12');
   assert.equal(props.FIX_DAY, '1'); }
+// 10. tài khoản công việc: chỉ dòng khớp đúng WORK_ACCT được chuyển sang máy chủ FarmBlock
+{ props.PERSONAL_ACCT = '0777'; props.WORK_ACCT = '68676868';
+  noti({ title: '- 1,500,000 đ', text: 'Tài khoản: ****68\nSố dư: 2,000,000 đ\nFB ck ut anh Tung cong tac' }); // trước khi bật: không gửi
+  assert.equal(fbGot.length, 0, 'chưa có FB_URL/FB_KEY thì không gửi gì');
+  props.FB_URL = 'https://fb.test/api/tk6868'; props.FB_KEY = 'fbkey';
+  noti({ title: '+ 50,000,000 đ', text: 'Tài khoản: ****68\nSố dư: 52,000,000 đ\nTHIEN PHUC LAND CK TIEN DO LO C4-008' });
+  assert.equal(fbGot.length, 1);
+  const sentRows = fbGot[0].rows;
+  assert.equal(sentRows.length, 2, 'gửi bù cả dòng nhận trước khi bật');
+  assert(sentRows.every(r => /68$/.test(r.taikhoan)), 'chỉ dòng tài khoản công việc');
+  assert(sentRows.some(r => r.sotien === 50000000) && sentRows.some(r => r.sotien === -1500000));
+  // tài khoản cá nhân, tài khoản lạ (bị gắn congviec vì không phải cá nhân), không đọc được tài khoản: không gửi
+  noti({ title: '- 45,000 đ', text: 'Tài khoản: ****77\nSố dư: 1,000,000 đ\nAN TRUA' });
+  noti({ text: 'TK 55551111 -9,500 VND. ND: tk la' });
+  noti({ title: 'VPBank', text: 'Giao dich moi -30,000 VND' });
+  assert.equal(fbGot.length, 1, 'không có gì mới của tài khoản công việc thì không gọi máy chủ');
+  assert(!JSON.stringify(fbGot).includes('AN TRUA') && !JSON.stringify(fbGot).includes('tk la'), 'không lộ giao dịch khác');
+  // máy chủ lỗi: giữ lại, lần sau gửi bù; gửi lại không đổi id
+  fbDown = true;
+  noti({ title: '- 3,000,000 đ', text: 'Tài khoản: ****68\nSố dư: 49,000,000 đ\ntt hh c4 008' });
+  assert.equal(fbGot.length, 2); fbDown = false;
+  api({ act: 'pending', key: K }); // mở app thì gửi bù
+  assert.equal(fbGot.length, 3); assert.equal(fbGot[2].rows.length, 1); assert.equal(fbGot[2].rows[0].id, fbGot[1].rows[0].id);
+  api({ act: 'pending', key: K }); assert.equal(fbGot.length, 3, 'đã gửi xong thì không gửi lại');
+  // khoá sai: máy chủ trả ok false, coi như chưa gửi
+  props.FB_KEY = 'sai'; noti({ title: '- 10,000 đ', text: 'Tài khoản: ****68\nSố dư: 48,990,000 đ\nphi' });
+  assert(rows('ThongBao').filter(r => /fb:ok/.test(r[9] || '')).length === 3, 'khoá sai không đánh dấu đã gửi');
+  delete props.FB_URL; delete props.FB_KEY; }
 assert.equal(sent.length, 0, 'không còn gọi Telegram');
 console.log('TẤT CẢ ĐỀU QUA: ' + rows('GiaoDich').length + ' giao dịch, ' + rows('ThongBao').length + ' thông báo');
 module.exports = { G, props, post, ctx, sheets };

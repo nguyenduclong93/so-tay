@@ -430,6 +430,7 @@ function reparseNoti() {
     setCells(SH.TB, t._row, { sotien: p.amt, taikhoan: p.acct, trangthai: st });
     if (st === 'moi') { t.sotien = p.amt; t.trangthai = st; matchNotiToTx(t); }
   });
+  fbFlush();
 }
 
 function handleNoti(b) {
@@ -450,6 +451,7 @@ function handleNoti(b) {
   sheet(SH.TB).appendRow(HDR.ThongBao.map(k => txt(row[k])));
   row._row = sheet(SH.TB).getLastRow();
   if (row.trangthai === 'moi') matchNotiToTx(row);
+  if (row.trangthai === 'congviec') fbFlush();
   return { ok: true, status: row.trangthai };
 }
 
@@ -507,6 +509,30 @@ function notiFromText(tb, text) {
   else { cat = ViCore.parseText('1k ' + text, new Date(), L)[0].c; note = text.charAt(0).toUpperCase() + text.slice(1); }
   if (!cat) return { err: 'cat' }; // không đoán được nhóm: hỏi lại anh
   return notiToTx(tb, cat, note, a) || { err: 'amt' };
+}
+
+// ===== Tài khoản công việc: chuyển riêng sang máy chủ FarmBlock =====
+// Chỉ gửi thông báo khớp ĐÚNG số trong WORK_ACCT (cả tiền vào lẫn tiền ra). Không gửi thông báo của tài khoản cá nhân,
+// của tài khoản lạ, hay thông báo không đọc được tài khoản. Bật khi có đủ hai thuộc tính FB_URL và FB_KEY
+// (anh tự dán trong Cài đặt dự án › Thuộc tính tập lệnh); thiếu một trong hai thì không gửi gì.
+// Gửi xong ghi "fb:ok <giờ>" vào cột msg; lỗi thì để nguyên, lần nhận thông báo sau hoặc lần mở app sau gửi lại.
+// Máy chủ nhận theo id nên gửi lại không bị ghi đôi.
+function fbOn() { return !!(prop('FB_URL') && prop('FB_KEY') && acctList('WORK_ACCT').length); }
+function fbIsWork(t) { return t.trangthai === 'congviec' && acctMatch(t.taikhoan, acctList('WORK_ACCT')); }
+function fbFlush() {
+  if (!fbOn()) return 0;
+  try {
+    const rows = readAll(SH.TB).filter(t => fbIsWork(t) && !/^fb:ok/.test(String(t.msg || ''))).slice(0, 50);
+    if (!rows.length) return 0;
+    const items = rows.map(t => ({ id: String(t.id), luc: stamp(t.luc), app: String(t.app), tieude: String(t.tieude), noidung: String(t.noidung), sotien: +t.sotien || 0, taikhoan: String(t.taikhoan) }));
+    const res = UrlFetchApp.fetch(prop('FB_URL'), { method: 'post', contentType: 'application/json', payload: JSON.stringify({ k: prop('FB_KEY'), rows: items }), muteHttpExceptions: true, followRedirects: true });
+    let ok = false;
+    try { ok = res.getResponseCode() < 300 && JSON.parse(res.getContentText()).ok === true; } catch (e) { }
+    if (!ok) { log('fb-loi', 'Máy chủ FarmBlock trả ' + res.getResponseCode()); return 0; }
+    const mark = 'fb:ok ' + nowIso();
+    rows.forEach(t => setCells(SH.TB, t._row, { msg: mark }));
+    return rows.length;
+  } catch (e) { log('fb-loi', e.stack || e); return 0; }
 }
 // ===== API cho web app / Telegram mini app =====
 // Xác thực bằng WEB_KEY (app Android đưa vào, hoặc link mở trên máy tính).
