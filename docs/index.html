@@ -87,6 +87,7 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .tx .t{flex:1}.tx .t b{display:block;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx .t small{color:var(--mute);font-size:12.5px;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
 .tx .a{text-align:right;font-weight:700}
+.tx .t{min-width:0}.tx .t small .nn{overflow:hidden;text-overflow:ellipsis;min-width:0} /* nhóm là chữ chính, nội dung (thường vô nghĩa nếu từ ngân hàng) là chữ phụ */
 .bank{display:inline-flex;align-items:center;gap:3px;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 5px;color:var(--mute)}
 .day{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--mute);padding:16px 4px 6px}
 .empty{color:var(--mute);font-size:14px;padding:6px 0}
@@ -370,7 +371,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='13/12/2026 (gọn Fold, Cài đặt mới)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='14/12/2026 (nhóm chữ to)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -667,7 +668,7 @@ function drawPace(box,k,n){
   const out=()=>{tip.style.display='none';cr.setAttribute('opacity','0');cp.setAttribute('opacity','0')};
   hit.onpointermove=mv;hit.onpointerdown=mv;hit.onpointerleave=out;hit.onpointerup=e=>{if(e.pointerType!=='mouse')setTimeout(out,1500)}};
  const ro=new ResizeObserver(draw);ro.observe(s);ROs.push(ro)}
-function rowHTML(r){return `<button class="tx${NEW.has(r.id)?' new':''}" data-id="${esc(r.id)}">${ico(r.c)}<span class="t"><b>${esc(r.n||r.c)}</b><small>${esc(r.c)}${r.b?' '+bankI:''}</small></span><span class="a num">−${money(r.a)}</span></button>`}
+function rowHTML(r){return `<button class="tx${NEW.has(r.id)?' new':''}" data-id="${esc(r.id)}">${ico(r.c)}<span class="t"><b>${esc(r.c)}</b><small>${r.b?bankI+' ':''}${r.n?`<span class="nn">${esc(r.n)}</span>`:''}</small></span><span class="a num">−${money(r.a)}</span></button>`}
 document.addEventListener('click',e=>{const t=e.target.closest('button.tx[data-id]');if(t)openEdit(ROWS.find(r=>String(r.id)===t.dataset.id))});
 
 // ---------- báo cáo ----------
