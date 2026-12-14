@@ -63,7 +63,7 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await page.click('#txList .tx'); await page.waitForSelector('#sheet .cpick'); await page.waitForTimeout(400);
   await page.screenshot({ path: out + '/web-sua.png' });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  await page.click('nav [data-v=set]'); await page.waitForTimeout(300); await page.screenshot({ path: out + '/web-caidat.png' });
+  await page.click('nav [data-v=home]'); await page.waitForTimeout(300); await page.click('#setBtn'); await page.waitForTimeout(400); await page.screenshot({ path: out + '/web-caidat.png' });
   // hoàn tác: xoá rồi hoàn tác thì sổ còn nguyên; xoá thật thì sổ bớt một dòng; ghi rồi hoàn tác thì sổ không thêm
   const cnt = () => sheets.GiaoDich.rows.length;
   await page.click('nav [data-v=tx]'); await page.waitForTimeout(300); await drain();
