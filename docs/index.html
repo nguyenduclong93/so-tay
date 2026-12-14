@@ -371,7 +371,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='14/12/2026 (nhóm chữ to)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='14/12/2026 (tự nhận bản mới khi mở lại app)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -863,7 +863,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // đồng hồ 5 giây bị "hụt" (máy đã tạm dừng trang) hoặc trang vừa được chọn lại thì đồng bộ ngay.
 // Trong lúc anh đang dùng thì cứ 45 giây cập nhật một lần, để khoản ngân hàng mới tự hiện ra.
 let lastTick=Date.now(),lastTouch=Date.now(),hadFocus=document.hasFocus();
-const wake=()=>{if(Date.now()-lastSync>8000)sync()};
+let resumeAt=Date.now(),touchAt=0;
+// mở lại app: đồng bộ, và hỏi xem có bản web mới không (app Android giữ trang cũ khi chỉ chuyển qua lại, không nạp lại)
+const wake=()=>{resumeAt=Date.now();if(Date.now()-lastSync>8000)sync();if('serviceWorker' in navigator&&navigator.serviceWorker.controller)fetch('./',{cache:'no-cache'}).catch(()=>{})};
 window.onAppResume=wake; // để bản app Android sau gọi thẳng khi mở lại app
 addEventListener('pointerdown',()=>lastTouch=Date.now(),{passive:true,capture:true});
 addEventListener('focus',wake);addEventListener('pageshow',wake);document.addEventListener('resume',wake);
@@ -879,8 +881,9 @@ renderHome();if(p0)renderPend(p0);
 sync();
 // Khung app lưu sẵn trên máy (cả trong app Android): mở không phải chờ mạng.
 // Có bản web mới thì tải ngầm; nếu anh chưa chạm gì thì nạp lại ngay, không thì lần mở app sau sẽ dùng bản mới.
-if('serviceWorker' in navigator){let touched=false,fresh=false;addEventListener('pointerdown',()=>touched=true,{once:true});
- navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='new')return;fresh=true;if(!touched&&performance.now()<4000)location.reload();else if(!$('snack').classList.contains('on'))snack('Có bản mới của app','Cập nhật',()=>location.reload(),15000)});
+if('serviceWorker' in navigator){let fresh=false;addEventListener('pointerdown',()=>touchAt=Date.now(),{capture:true,passive:true});
+ // có bản mới: nếu anh chưa chạm gì từ lúc mở (lại) app trong 5 giây đầu thì nạp lại ngay; đang thao tác dở thì hiện nút Cập nhật
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='new')return;fresh=true;const quiet=touchAt<resumeAt&&Date.now()-resumeAt<5000;if(quiet)location.reload();else if(!$('snack').classList.contains('on'))snack('Có bản mới của app','Cập nhật',()=>location.reload(),15000)});
  document.addEventListener('visibilitychange',()=>{if(fresh&&document.visibilityState==='visible')location.reload()});
  navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
