@@ -9,3 +9,7 @@ Sổ tay cá nhân: ghi chép nhanh qua Telegram, xem báo cáo trên web, dữ 
 - `tests/` chạy thử với Google giả lập: `node tests/run.js`
 
 Repo không chứa dữ liệu hay khoá. Mọi khoá nằm trong Script Properties của chủ.
+
+## Tài khoản công việc (tuỳ chọn)
+
+Thông báo của tài khoản khai ở ô "tài khoản công việc" không vào sổ cá nhân. Nếu đặt thêm hai thuộc tính tập lệnh `FB_URL` (địa chỉ máy chủ nhận) và `FB_KEY` (khoá do máy chủ đó cấp), Apps Script chuyển riêng các thông báo khớp đúng số tài khoản đó sang máy chủ, cả tiền vào lẫn tiền ra; gửi lỗi thì lần sau gửi bù, máy chủ nhận theo id nên không ghi đôi. Thông báo của tài khoản cá nhân, tài khoản lạ hay không đọc được số tài khoản không bao giờ được gửi. Thiếu một trong hai thuộc tính thì không gửi gì.
