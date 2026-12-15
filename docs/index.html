@@ -371,7 +371,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='14/12/2026 (tự nhận bản mới khi mở lại app)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='15/12/2026 (sửa lỗi kẹt bản cũ, gọn nội dung chuyển khoản)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -575,7 +575,7 @@ function renderPend(focusId){
  const g=w.g&&COLOR[w.g]?w.g:'',t=String(w.luc);
  pin.innerHTML=`<div class="pinc${PLAST&&PLAST!==w.id?' in':''}" data-pid="${esc(w.id)}">
  <div class="ph"><span class="tag" title="Ngân hàng báo, chưa ghi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 10h18L12 4zM5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg></span><span class="amt num">−${vnd(w.a)}</span>${ok.length>1?`<span class="cnt num">1/${ok.length}</span>`:''}<span class="sp"></span><button class="skip" data-x="skipx">Không tính</button></div>
- <span class="nd">${esc(t.slice(11,16))}${t.slice(0,10)!==dkey(NOW())?' '+esc(t.slice(8,10))+'/'+esc(t.slice(5,7)):''} · ${esc(w.nd)}</span>
+ <span class="nd">${esc(t.slice(11,16))}${t.slice(0,10)!==dkey(NOW())?' '+esc(t.slice(8,10))+'/'+esc(t.slice(5,7)):''}${clean(w.nd)?' · '+esc(clean(w.nd)):''}</span>
  <div class="pgrid">${CATS.map(([c])=>`<button class="pc${c===g?' on':''}" data-pc="${esc(c)}" aria-label="Ghi vào ${esc(c)}">${ico(c)}<span class="l">${esc(SHORT[c]||c)}</span></button>`).join('')}<button class="pc gh" data-x="say"><span class="mi">${micI}</span><span class="l">Ghi chú</span></button></div></div>`;
  PLAST=w.id}
 // chiều cao khay để chừa chỗ cuối trang và đẩy thông báo nổi lên trên khay
@@ -592,10 +592,10 @@ $('pendTop').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;
  const el=b.closest('[data-pid]'),w=PEND.find(p=>p.id===el.dataset.pid);if(!w)return;
  if(b.dataset.x==='g')return resolvePend(w,{c:w.g,n:''});
  if(b.dataset.x==='say')return pendSay(w);
- if(b.dataset.x==='more'){openSheet(`<h3>Khoản ${vnd(w.a)}</h3><p class="lead">${esc(w.nd)}</p>${catGrid()}<div class="foot"><button class="btn ghost" data-k="s">Bỏ qua</button><button class="btn ghost" data-k="x">Không phải chi tiêu</button></div>`);
+ if(b.dataset.x==='more'){openSheet(`<h3>Khoản ${vnd(w.a)}</h3><p class="lead">${esc(clean(w.nd)||'Ngân hàng không ghi nội dung')}</p>${catGrid()}<div class="foot"><button class="btn ghost" data-k="s">Bỏ qua</button><button class="btn ghost" data-k="x">Không phải chi tiêu</button></div>`);
   $('sheetBody').onclick=ev=>{const c=ev.target.closest('[data-c]'),k=ev.target.closest('[data-k]');if(c){closeSheet();resolvePend(w,{c:c.dataset.c,n:''})}if(k){closeSheet();resolvePend(w,{skip:k.dataset.k})}}}};
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):'';
-function pendSay(w){openSheet(`<h3>Khoản ${vnd(w.a)} là gì?</h3><p class="lead">${esc(w.nd)}</p><div class="fld"><textarea id="pt" placeholder="vd: cafe với khách" aria-label="Khoản này là gì"></textarea></div><button class="btn pri wide" id="pgo">Ghi</button>`);
+function pendSay(w){openSheet(`<h3>Khoản ${vnd(w.a)} là gì?</h3><p class="lead">${esc(clean(w.nd)||'Ngân hàng không ghi nội dung')}</p><div class="fld"><textarea id="pt" placeholder="vd: cafe với khách" aria-label="Khoản này là gì"></textarea></div><button class="btn pri wide" id="pgo">Ghi</button>`);
  const t=$('pt');setTimeout(()=>t.focus(),60);$('pgo').onclick=async()=>{const v=t.value.trim();if(!v)return;closeSheet();
   // đoán nhóm ngay trên máy giống cách máy chủ làm; máy chủ vẫn là bên quyết cuối
   const p=localParse(v),q=p&&!p.length?localParse('1k '+v):null,c=p?(p[0]?p[0].c:(q&&q[0]?q[0].c:'')):'',n=p&&p[0]?p[0].n:cap(v);
@@ -668,7 +668,9 @@ function drawPace(box,k,n){
   const out=()=>{tip.style.display='none';cr.setAttribute('opacity','0');cp.setAttribute('opacity','0')};
   hit.onpointermove=mv;hit.onpointerdown=mv;hit.onpointerleave=out;hit.onpointerup=e=>{if(e.pointerType!=='mouse')setTimeout(out,1500)}};
  const ro=new ResizeObserver(draw);ro.observe(s);ROs.push(ro)}
-function rowHTML(r){return `<button class="tx${NEW.has(r.id)?' new':''}" data-id="${esc(r.id)}">${ico(r.c)}<span class="t"><b>${esc(r.c)}</b><small>${r.b?bankI+' ':''}${r.n?`<span class="nn">${esc(r.n)}</span>`:''}</small></span><span class="a num">−${money(r.a)}</span></button>`}
+// nội dung chuyển khoản ngân hàng: bỏ phần "TÊN CHỦ TK chuyen khoan/chuyen tien" (không phải nội dung), còn gì phía sau thì giữ
+const clean=n=>String(n||'').replace(/^\s*(?:[A-Z]+\s+){1,6}[Cc][Hh][Uu][Yy][Ee][Nn]\s*(?:[Kk][Hh][Oo][Aa][Nn]|[Tt][Ii][Ee][Nn])\b[\s.:,;\-]*/,'').trim();
+function rowHTML(r){const nn=clean(r.n);return `<button class="tx${NEW.has(r.id)?' new':''}" data-id="${esc(r.id)}">${ico(r.c)}<span class="t"><b>${esc(r.c)}</b><small>${r.b?bankI+' ':''}${nn?`<span class="nn">${esc(nn)}</span>`:''}</small></span><span class="a num">−${money(r.a)}</span></button>`}
 document.addEventListener('click',e=>{const t=e.target.closest('button.tx[data-id]');if(t)openEdit(ROWS.find(r=>String(r.id)===t.dataset.id))});
 
 // ---------- báo cáo ----------
