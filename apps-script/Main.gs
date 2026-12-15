@@ -183,7 +183,10 @@ function catKind(c) { const x = ViCore.CAT[c]; return x ? x.i : 0; }
 
 // ---------- web: điểm vào ----------
 function apiId() { const m = /\/s\/([^/]+)\/exec/.exec(ScriptApp.getService().getUrl() || ''); return m ? m[1] : ''; }
-function webUrl() { return (prop('WEB_URL') || 'https://nguyenduclong93.github.io/so-tay/') + '?a=' + apiId(); }
+// Địa chỉ web app (GitHub Pages của repo). Người tự triển khai đặt thuộc tính tập lệnh WEB_URL = https://<tên GitHub>.github.io/so-tay/
+// Thiếu WEB_URL thì dùng địa chỉ mặc định bên dưới (web của repo gốc, vẫn dùng được vì dữ liệu đi theo ?a= về Apps Script của chính bạn).
+const DEFAULT_WEB_URL = 'https://nguyenduclong93.github.io/so-tay/';
+function webUrl() { return (prop('WEB_URL') || DEFAULT_WEB_URL) + '?a=' + apiId(); }
 // Mã cấu hình cho APK: địa chỉ + khoá gửi thông báo + khoá đọc sổ
 function appConfigCode() { return Utilities.base64EncodeWebSafe(JSON.stringify({ u: ScriptApp.getService().getUrl(), k: prop('APP_KEY'), w: prop('WEB_KEY') })); }
 
