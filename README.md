@@ -27,11 +27,12 @@ Repo không chứa dữ liệu hay khoá. Khoá kết nối nằm trong Thuộc 
 
 Cần: tài khoản Google, tài khoản GitHub, điện thoại Android. Không cần cài gì trên máy tính.
 
-### 1. Fork repo
+### 1. Tạo repo của bạn
 
-Bấm **Fork** trên GitHub. Mọi bước sau làm trên bản fork của bạn (gọi là `<ban>/so-tay`).
+- Có link repo gốc: bấm **Fork**, rồi vào tab **Actions** bấm bật workflow (GitHub tắt sẵn ở fork).
+- Nhận tệp zip: tạo repo mới tên `so-tay` trên GitHub (để Riêng tư cũng được, nhưng GitHub Pages miễn phí chỉ chạy với repo Công khai), giải nén, rồi đẩy toàn bộ lên nhánh `main` (Add file › Upload files, kéo cả các thư mục, kể cả `.github`).
 
-Vào tab **Actions** của bản fork, bấm bật workflow (GitHub tắt sẵn ở fork).
+Mọi bước sau làm trên repo của bạn (gọi là `<ban>/so-tay`).
 
 > Đừng cài APK có sẵn trong `apk/` của repo gốc: nó tự cập nhật từ repo gốc và ký bằng khoá của người khác. Hãy build bản của bạn ở bước 4.
 
