@@ -33,7 +33,7 @@ import org.json.JSONObject
  * sửa web là app đổi theo, không phải cài lại). Chưa xong thì hiện màn hình cài đặt.
  */
 class MainActivity : Activity() {
-    companion object { const val WEB = "https://nguyenduclong93.github.io/so-tay/" }
+    companion object { val WEB: String = BuildConfig.WEB_URL }
     private lateinit var box: LinearLayout
     private val green = Color.parseColor("#1A7F5A")
     private var web: WebView? = null

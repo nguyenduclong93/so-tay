@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  * kiểm SHA-256 khớp với version.json rồi mới mở trình cài đặt. Android còn tự chặn nếu khác khoá ký.
  */
 object Updater {
-    private const val BASE = "https://raw.githubusercontent.com/nguyenduclong93/so-tay/main/apk/"
+    private val BASE: String = BuildConfig.UPDATE_BASE  // repo nguồn lúc build, xem build.gradle.kts
     private const val CH = "update"
 
     data class Info(val code: Int, val name: String, val sha: String, val notes: String)
