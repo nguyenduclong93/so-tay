@@ -1,6 +1,6 @@
 {
- "versionCode": 5,
- "versionName": "1.5",
- "sha256": "2d6930b33622f8418e4c7156af89c7dfe1d61fbf00ab9ecd84aa651cf9f4eb91",
- "notes": "Đọc đúng thông báo VPBank NEO; khoản không rõ nhóm thì hỏi, không xếp vào Others"
+ "versionCode": 6,
+ "versionName": "1.6",
+ "sha256": "ac5591c75370e153cc63dcf47557d759fca4adb994142e9d3b36e1cc807ffe4c",
+ "notes": "Sẵn sàng chia sẻ: README tự triển khai, bỏ gắn cứng repo gốc (#14)"
 }
