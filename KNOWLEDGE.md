@@ -1,0 +1,109 @@
+# Sổ tay: kiến thức tích luỹ
+
+Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, quyết định sản phẩm đã chốt, bẫy đã gặp, cách thử và lên bản. Cách làm việc và sở thích chung của chủ (áp cho mọi app) không nằm ở repo. Cập nhật tệp này trong cùng PR mỗi khi có quyết định hoặc bẫy mới.
+
+> Repo công khai. Tệp này chỉ ghi kiến thức kỹ thuật và quyết định sản phẩm. Không ghi ở đây (và ở bất cứ đâu trong repo): dữ liệu chi tiêu, số dư, số hay đuôi tài khoản, họ tên, nội dung chuyển khoản thật, id Sheet, id Apps Script, địa chỉ web app, khoá, email. Những thứ đó nằm ở Script Properties, GitHub Secrets hoặc ghi chú riêng của chủ.
+
+## 1. Sản phẩm
+
+- Một app duy nhất để ghi **chi tiêu** bằng giọng nói hoặc gõ, xem báo cáo. **Chỉ quản lý chi**: không thu, không vay/nợ. Thông báo tiền vào bị bỏ (trạng thái `tienvao`).
+- Thiết kế tối giản: ít nhóm, ít trường, không bắt ghi chú.
+- **9 nhóm chi** (thứ tự và màu ở `CATS` trong `core/parser.js`): Ăn uống; Di chuyển; Gia đình (vợ, con, bố mẹ); Quan hệ & Quà; Mua sắm (gồm thời trang); Sức khỏe & Cá nhân; Giải trí & Du lịch; Hoá đơn & Công việc (cước, phần mềm, học, sách, phí phạt); Others.
+- **Others** là nhóm chủ dùng có chủ đích. Giữ nguyên tên, không gộp, không đề xuất xử lý, không hỏi về nó.
+- Không đoán được nhóm thì **để trống và hỏi chủ chọn**, không tự xếp vào Others.
+- Thông báo ngân hàng là **lưới an toàn, không tự ghi**: khoản chưa được nhập tay thì app hỏi lại (thông báo không cho biết mua gì).
+- Không gọi AI trong vòng dùng hằng ngày. Bóc tách và phân loại bằng luật (`core/parser.js`), học thêm từ cách chủ sửa (tab `Hoc`, `Luat`).
+- Telegram bot đã **bỏ** (11/12/2026). Mọi tham chiếu Telegram còn sót là lỗi thời.
+
+## 2. Kiến trúc
+
+```
+Điện thoại                                  Google (của chủ)
+┌─────────────────────────────┐            ┌──────────────────────────┐
+│ APK vn.sotay.app (vỏ mỏng)  │  noti      │ Apps Script (web app)    │
+│  - đọc thông báo ngân hàng ─┼──────────▶ │  Main/Bank/Api + parser  │
+│  - lọc OTP ngay trên máy    │            │  khoá APP_KEY / WEB_KEY  │
+│  - nhắc khoản sót           │            │          │               │
+│  - WebView nạp web app ─────┼──┐         │          ▼               │
+└─────────────────────────────┘  │  API    │ Google Sheet "Sổ tay"    │
+┌─────────────────────────────┐  │  có khoá│  GiaoDich, ThongBao, Hoc,│
+│ Web app (GitHub Pages docs/)├──┴───────▶ │  Luat, NhatKy, LuuTru,Xoa│
+└─────────────────────────────┘            └──────────────────────────┘
+```
+
+| Thư mục | Vai trò |
+|---|---|
+| `core/parser.js` | Lõi bóc tách câu tiếng Việt (số tiền, nhóm, ngày), không mạng. Dùng chung cho máy chủ và web |
+| `apps-script/` | `Main.gs` (Sheet, tiện ích, cài đặt, migrate), `Bank.gs` (đọc thông báo ngân hàng), `Api.gs` (các `act`) |
+| `scripts/build-gs.sh` | Gộp `core/parser.js` + `apps-script/*.gs` thành `dist/Code.gs`, đồng thời chép `core/parser.js` sang `docs/parser.js`. **Sửa parser thì chạy lại script này**, đừng sửa tay `docs/parser.js` hay `dist/Code.gs` |
+| `docs/` | Web app trên GitHub Pages: `index.html` (toàn bộ giao diện), `sw.js` (service worker), `parser.js` (bản chép) |
+| `android/` | APK Kotlin: `BankListener` (đọc noti), `SendWorker` (gửi nền), `PendingWorker` (nhắc khoản sót), `NotiAction` (nút trên thông báo), `Updater` (tự cập nhật từ `apk/`), `MainActivity` (WebView) |
+| `apk/` | APK đã ký + `version.json` (do GitHub Actions ghi, đừng sửa tay) |
+| `tests/` | `run.js` (máy chủ với Google giả lập), `web.js` (Playwright, chụp ảnh), `speed.js` (đo tốc độ mở) |
+
+### Máy chủ (Apps Script)
+
+- API là một cổng `doPost` với `act`: `boot` (meta + list + pending trong một lượt), `meta`, `list`, `parse`, `add`, `update`, `delete`, `restore`, `rules`, `pending`, `resolve`, `config`, cùng `t: 'noti'` cho APK.
+- `doGet` là trang Cài đặt: nút "Tạo khoá kết nối" sinh QR `sotay://connect?c=...` (địa chỉ máy chủ + `APP_KEY` + `WEB_KEY`) cho APK và link `...?a=<id>#k=<WEB_KEY>` cho máy tính. Trang tự khoá sau khi chủ nhận (`OWNER_SET`).
+- Script Properties (chỉ tên, giá trị không bao giờ vào repo): `APP_KEY`, `WEB_KEY`, `OWNER_SET`, `BANK_APPS`, `ASK_AFTER_MIN`, `PERSONAL_ACCT`, `WORK_ACCT`, `WEB_URL`, `FB_URL`, `FB_KEY`, cờ chạy một lần `MIG_SPEND`, `FIX_DAY`.
+- Chỉ tính thông báo của tài khoản cá nhân (`PERSONAL_ACCT`, khớp theo 2 số cuối vì VPBank chỉ hiện 2 số). Thông báo tài khoản công việc (`WORK_ACCT`) không vào sổ; tuỳ chọn chuyển tiếp sang máy chủ khác khi có `FB_URL` + `FB_KEY` (xem README).
+- `setupApp` chạy `migrateSpend` một lần (cờ `MIG_SPEND`): gộp nhóm cũ sang 9 nhóm qua `ViCore.remap`, dòng thu/vay dời sang tab `LuuTru`.
+- Khoản xoá chuyển sang tab `Xoa` để khôi phục được.
+
+### Web app
+
+- Mở là hiện ngay từ bộ đệm `localStorage` (`st.cache.v1`), đồng bộ ngầm. Ghi/sửa/xoá hiện ngay trên máy, gửi nền qua hàng đợi `st.out.v1`; id do web tạo (tiền tố `w`). Xoá và resolve giữ 6,5 giây để Hoàn tác.
+- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`. Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
+- Biến `VER` trong `docs/index.html` là nhãn phiên bản hiển thị trong app: **đổi mỗi lần lên bản** để chủ tự kiểm máy đã nhận bản mới.
+- Service worker `docs/sw.js` (tên bộ đệm `sotay-vN`): lưu khung app và font, kiểm bản mới mỗi lần mở; dữ liệu Apps Script không bao giờ lưu đệm. Đổi `sw.js` thì tăng số `N`.
+- Tự đồng bộ khi phát hiện mở lại (focus, đồng hồ hụt) vì APK không báo web khi resume; đang dùng 45 giây/lần, để yên 3 phút thì dừng (tiết kiệm pin). Có bản web mới mà chủ chưa chạm trong 5 giây thì tự nạp lại.
+
+### APK
+
+- Gói `vn.sotay.app`, minSdk 26. Lọc OTP trên máy, gửi nguyên văn thông báo của các app trong `BANK_APPS` (mặc định VPBank NEO `com.vnpay.vpbankonline`).
+- Khoản sót sau `ASK_AFTER_MIN` phút: thông báo cục bộ với nút "Ghi: <nhóm đoán>", ô Nói/Gõ (RemoteInput), "Không tính". Không nhắc từ 23h đến 7h.
+- Hạn chế đổi APK: cài ngoài cửa hàng hay bị Play Protect chặn. Tính năng mới ưu tiên làm ở web.
+
+## 3. Giao diện đã chốt
+
+- Tối ưu 3 khổ: điện thoại thường (~390 CSS px), máy gập khi gập (~344) và khi mở (~690). Từ 600px: thanh trái + 2 cột, không chỉ kéo giãn. Dưới 370px: thu gọn.
+- Nút mic tròn lớn giữa thanh dưới, lớp "Đang nghe"; nói xong có nút **Lưu ngay**. Không đặt ô gõ cạnh nút nói (nút Gõ riêng).
+- **Tầm ngón cái**: khay khoản ngân hàng chờ nổi ở đáy (Fold mở: góc dưới phải), lưới 9 nhóm vị trí cố định, nhóm đoán tô viền, "Không tính" ở góc. Bảng sửa trượt từ đáy, Huỷ/Lưu ở đáy. Cài đặt là nút bánh răng nhỏ, không chiếm tab.
+- Dòng giao dịch: nhóm là chữ chính (to), nội dung là chữ phụ (nhỏ). Nội dung ngân hàng bỏ tiền tố kiểu "TÊN IN HOA chuyen khoan" khi hiển thị, Sheet giữ nguyên văn.
+- Báo cáo tháng: bánh rỗng tâm + danh sách, 3 nấc Sinh hoạt / + Gia đình / + Others. Không viết nhận xét chữ: bố cục tự cho thấy vấn đề. Chạm mục là xổ chi tiết, chạm ngày là xổ danh sách.
+- Một kiểu số tiền: đủ số, dấu chấm ngăn cách (ví dụ `70.000đ`).
+- Font Be Vietnam Pro, thẻ chính mực xanh đậm. Logo "Sóng giọng" (icon APK chưa đổi theo).
+- Chạm có phản hồi co nhẹ rồi bật lại, chuyển tab trượt, vuốt ngang đổi tab. Không có mục "Mấy ngày trước" ở màn Hôm nay.
+- Tham khảo cách làm của Copilot Money, Cashew; không chép mã (Cashew là GPL-3.0).
+
+## 4. Bẫy đã gặp
+
+1. **Ngày giờ trong Sheet**: Sheets tự đổi ô thành kiểu Date, và nếu múi giờ Sheet khác giờ VN thì `String(Date)` ra chuỗi hỏng, khoản bị lọc mất. Luôn đọc ô ngày giờ bằng `stamp()` / `normDay()` theo múi giờ Sheet. `repairDays` (cờ `FIX_DAY`) đã sửa dữ liệu cũ.
+2. **Chuỗi thành công thức**: nội dung bắt đầu bằng `= + - @` (ví dụ số tiền VPBank "- 70,000 đ") bị Sheets hiểu là công thức → `#ERROR!`, ghi 0đ. Mọi chuỗi ghi vào Sheet phải qua `txt()`.
+3. **Thông báo VPBank NEO**: số tiền nằm ở tiêu đề, dạng `- 70,000 đ` (khoản chi luôn có dấu trừ đầu, đây là dạng chuẩn); thân có Tài khoản / Số dư / nội dung. Không đọc được số tiền thì không ghi khoản 0đ.
+4. **Service worker kẹt bản cũ** (sw v5): clone bản lưu sau khi đã trả cho trang làm lỗi bị nuốt nên không bao giờ cập nhật. Bản v6 sửa và nạp lại trang khi thay v5. Thử service worker phải chạy trên `http://localhost` thật, vì route của Playwright không bắt yêu cầu do service worker gửi.
+5. **Ghép hai nguồn**: khoản từ thông báo và khoản nói/gõ phải được ghép, không ghi đôi; `resolve` chặn ghi lại; ghép sai thì sửa/xoá là tách ra.
+6. **APK cũ** phải mở lại 2 lần mới nhận bản web mới (trước PR 13). Web hiện nút Cập nhật khi có bản mới.
+7. **Play Protect** (chế độ chống lừa đảo nâng cao) chặn APK ngoài cửa hàng xin quyền đọc thông báo: tắt quét tạm thời hoặc cài qua `adb install`.
+8. **Máy chủ của Claude** bị chặn `github.io` và `dl.google.com`: build APK bằng GitHub Actions; kiểm Pages qua `gh api repos/.../actions/runs`, không mở trực tiếp.
+9. **Dữ liệu thật lọt vào test** (15/12/2026) đã buộc phải viết lại toàn bộ lịch sử git và force-push. Bản sao cũ phải fetch lại và reset theo `origin`, không bao giờ push lại commit cũ. Commit cũ vẫn mở được theo SHA qua `refs/pull` của PR 1–13.
+
+## 5. Thử và lên bản
+
+```sh
+sh scripts/build-gs.sh                 # gộp dist/Code.gs + chép docs/parser.js
+node tests/run.js                      # máy chủ với Google giả lập
+node tests/web.js /tmp                 # Playwright, chụp ảnh (VP=400x860 mặc định)
+VP=690x829 node tests/web.js /tmp      # khổ máy gập khi mở; 344x... cho khi gập
+node tests/speed.js                    # đo tốc độ mở
+```
+
+- **Dữ liệu test luôn là dữ liệu giả** (tài khoản, tên, số dư, nội dung). Không bao giờ dán thông báo hay ảnh chụp thật vào test, commit, PR, ảnh minh hoạ.
+- Lên bản web: merge vào `main` là Pages tự build từ `docs/`. Nhớ đổi `VER` (và `sw.js` nếu đụng tới).
+- Lên bản máy chủ: workflow `apps-script.yml` tự chạy khi `main` đổi `apps-script/`, `core/`, `scripts/build-gs.sh`: gộp, chạy thử, đẩy bằng clasp, cập nhật đúng bản triển khai đang dùng (giữ URL), kiểm web app, hỏng thì quay về bản cũ. Cần secret `CLASPRC_JSON`, `ST_SCRIPT_ID` (tuỳ chọn `ST_DEPLOY_ID`); thiếu thì chỉ chạy thử. Cách dự phòng: trong trình soạn Apps Script thay nội dung bằng `dist/Code.gs`, Lưu, rồi Triển khai › Quản lý triển khai › bút chì › Phiên bản mới (giữ URL).
+- Lên bản APK: workflow `android.yml` chạy khi `main` đổi `android/`. Có secret `ST_KEYSTORE_B64`, `ST_PASS` thì build bản ký, ghi `apk/sotay.apk` + `version.json` (APK tự cập nhật đọc tệp này). Thiếu thì chỉ `assembleDebug` để kiểm biên dịch. Keystore không bao giờ vào repo.
+
+## 6. Ý tưởng đang để ngỏ
+
+- Nhập sao kê ngân hàng để đối chiếu khoản sót (tính năng "chia sẻ biến động số dư" của VPBank chỉ là web push, không thay được APK).
+- Đổi icon APK theo logo "Sóng giọng" (cần build APK mới).
