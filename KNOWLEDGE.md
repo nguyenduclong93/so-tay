@@ -60,7 +60,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 
 ### APK
 
-- Gói `vn.sotay.app`, minSdk 26. Lọc OTP trên máy, gửi nguyên văn thông báo của các app trong `BANK_APPS` (mặc định VPBank NEO `com.vnpay.vpbankonline`).
+- Gói `vn.sotay.app`, minSdk 26. Địa chỉ web và nơi tự cập nhật lấy từ repo lúc build (`BuildConfig.WEB_URL`, `UPDATE_BASE`, theo `GITHUB_REPOSITORY`; build trên máy thêm `-PstRepo=chu/so-tay`), nên fork tự trỏ về repo của mình. Máy chủ: thiếu Script Property `WEB_URL` thì dùng web của repo gốc. Lọc OTP trên máy, gửi nguyên văn thông báo của các app trong `BANK_APPS` (mặc định VPBank NEO `com.vnpay.vpbankonline`).
 - Khoản sót sau `ASK_AFTER_MIN` phút: thông báo cục bộ với nút "Ghi: <nhóm đoán>", ô Nói/Gõ (RemoteInput), "Không tính". Không nhắc từ 23h đến 7h.
 - Hạn chế đổi APK: cài ngoài cửa hàng hay bị Play Protect chặn. Tính năng mới ưu tiên làm ở web.
 
