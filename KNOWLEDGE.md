@@ -86,7 +86,8 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 6. **APK cũ** phải mở lại 2 lần mới nhận bản web mới (trước PR 13). Web hiện nút Cập nhật khi có bản mới.
 7. **Play Protect** (chế độ chống lừa đảo nâng cao) chặn APK ngoài cửa hàng xin quyền đọc thông báo: tắt quét tạm thời hoặc cài qua `adb install`.
 8. **Máy chủ của Claude** bị chặn `github.io` và `dl.google.com`: build APK bằng GitHub Actions; kiểm Pages qua `gh api repos/.../actions/runs`, không mở trực tiếp.
-9. **Dữ liệu thật lọt vào test** (15/12/2026) đã buộc phải viết lại toàn bộ lịch sử git và force-push. Bản sao cũ phải fetch lại và reset theo `origin`, không bao giờ push lại commit cũ. Commit cũ vẫn mở được theo SHA qua `refs/pull` của PR 1–13.
+9. **Workflow APK bị từ chối push** nếu `main` có commit mới trong lúc build (bước "Ghi bản mới vào apk/" đỏ, APK đã build xong): chạy lại job lỗi một lần là xong. Tránh merge PR khác trong ~2 phút sau khi merge thay đổi `android/`.
+10. **Dữ liệu thật lọt vào test** (15/12/2026) đã buộc phải viết lại toàn bộ lịch sử git và force-push. Bản sao cũ phải fetch lại và reset theo `origin`, không bao giờ push lại commit cũ. Commit cũ vẫn mở được theo SHA qua `refs/pull` của PR 1–13.
 
 ## 5. Thử và lên bản
 
