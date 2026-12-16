@@ -4,6 +4,8 @@ Sổ tay chi tiêu cá nhân: nói hoặc gõ một câu ("ăn trưa 45k") là g
 
 Chỉ quản lý **chi** (không thu, không vay/nợ), 9 nhóm chi cố định trong `core/parser.js`.
 
+Kiến thức kỹ thuật cho người phát triển (kiến trúc chi tiết, quyết định, bẫy đã gặp): `KNOWLEDGE.md`.
+
 ## Kiến trúc
 
 ```
