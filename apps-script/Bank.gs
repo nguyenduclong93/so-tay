@@ -102,7 +102,7 @@ function matchNotiToTx(tb) {
 }
 function matchTxToNoti(tx) {
   const amt = +tx.sotien;
-  const cands = readAll(SH.TB).filter(t => (t.trangthai === 'moi' || t.trangthai === 'dahoi') && +t.sotien === amt && Math.abs(new Date(normDay(t.luc)) - new Date(normDay(tx.ngay))) <= 864e5);
+  const cands = readAll(SH.TB).filter(t => /^(moi|dahoi|treo)$/.test(t.trangthai) && +t.sotien === amt && Math.abs(new Date(normDay(t.luc)) - new Date(normDay(tx.ngay))) <= 864e5);
   if (!cands.length) return false;
   const t = nearest(cands, x => gapMs(tx, x));
   setCells(SH.TB, t._row, { trangthai: 'khop', giaodich: tx.id });

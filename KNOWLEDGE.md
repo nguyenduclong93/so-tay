@@ -12,6 +12,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 - **Others** là nhóm chủ dùng có chủ đích. Giữ nguyên tên, không gộp, không đề xuất xử lý, không hỏi về nó.
 - Không đoán được nhóm thì **để trống và hỏi chủ chọn**, không tự xếp vào Others.
 - Thông báo ngân hàng là **lưới an toàn, không tự ghi**: khoản chưa được nhập tay thì app hỏi lại (thông báo không cho biết mua gì).
+- **Treo khoản chờ** (19/12/2026): khoản chủ chưa muốn ghi thì bấm Treo, kèm một việc cần nhắc (vd đòi lại tiền). Khoản vẫn ở khay chờ, xếp sau khoản chưa xử lý, không đếm vào số đỏ; chỉ còn khoản treo thì khay thu thành một dòng nhắc, chạm để mở. Vẫn ghi nhóm hoặc Không tính được bất cứ lúc nào; nhập tay trùng số tiền thì tự khớp như khoản chờ thường. APK không nhắc khoản treo.
 - Không gọi AI trong vòng dùng hằng ngày. Bóc tách và phân loại bằng luật (`core/parser.js`), học thêm từ cách chủ sửa (tab `Hoc`, `Luat`).
 - Telegram bot đã **bỏ** (11/12/2026). Mọi tham chiếu Telegram còn sót là lỗi thời.
 
@@ -43,17 +44,18 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 
 ### Máy chủ (Apps Script)
 
-- API là một cổng `doPost` với `act`: `boot` (meta + list + pending trong một lượt), `meta`, `list`, `parse`, `add`, `update`, `delete`, `restore`, `rules`, `pending`, `resolve`, `config`, cùng `t: 'noti'` cho APK.
+- API là một cổng `doPost` với `act`: `boot` (meta + list + pending trong một lượt), `meta`, `list`, `parse`, `add`, `update`, `delete`, `restore`, `rules`, `pending` (`held: 1` thì kèm khoản treo, chỉ web gửi), `resolve`, `hold` (treo kèm `n`, `off` để bỏ treo), `config`, cùng `t: 'noti'` cho APK.
 - `doGet` là trang Cài đặt: nút "Tạo khoá kết nối" sinh QR `sotay://connect?c=...` (địa chỉ máy chủ + `APP_KEY` + `WEB_KEY`) cho APK và link `...?a=<id>#k=<WEB_KEY>` cho máy tính. Trang tự khoá sau khi chủ nhận (`OWNER_SET`).
 - Script Properties (chỉ tên, giá trị không bao giờ vào repo): `APP_KEY`, `WEB_KEY`, `OWNER_SET`, `BANK_APPS`, `ASK_AFTER_MIN`, `PERSONAL_ACCT`, `WORK_ACCT`, `WEB_URL`, `FB_URL`, `FB_KEY`, cờ chạy một lần `MIG_SPEND`, `FIX_DAY`.
 - Chỉ tính thông báo của tài khoản cá nhân (`PERSONAL_ACCT`, khớp theo 2 số cuối vì VPBank chỉ hiện 2 số). Thông báo tài khoản công việc (`WORK_ACCT`) không vào sổ; tuỳ chọn chuyển tiếp sang máy chủ khác khi có `FB_URL` + `FB_KEY` (xem README).
 - `setupApp` chạy `migrateSpend` một lần (cờ `MIG_SPEND`): gộp nhóm cũ sang 9 nhóm qua `ViCore.remap`, dòng thu/vay dời sang tab `LuuTru`.
 - Khoản xoá chuyển sang tab `Xoa` để khôi phục được.
+- Trạng thái thông báo (`ThongBao.trangthai`): `moi`, `dahoi`, `khongdoc` (đang chờ), `treo` (chờ, có việc nhắc ở cột `nhac`; Sheet cũ được thêm tiêu đề cột khi treo lần đầu), `khop`, `boqua`, `khongtinh`, `tienvao`, `congviec`.
 
 ### Web app
 
 - Mở là hiện ngay từ bộ đệm `localStorage` (`st.cache.v1`), đồng bộ ngầm. Ghi/sửa/xoá hiện ngay trên máy, gửi nền qua hàng đợi `st.out.v1`; id do web tạo (tiền tố `w`). Xoá và resolve giữ 6,5 giây để Hoàn tác.
-- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`. Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
+- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo). Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
 - Biến `VER` trong `docs/index.html` là nhãn phiên bản hiển thị trong app: **đổi mỗi lần lên bản** để chủ tự kiểm máy đã nhận bản mới.
 - Service worker `docs/sw.js` (tên bộ đệm `sotay-vN`): lưu khung app và font, kiểm bản mới mỗi lần mở; dữ liệu Apps Script không bao giờ lưu đệm. Đổi `sw.js` thì tăng số `N`.
 - Tự đồng bộ khi phát hiện mở lại (focus, đồng hồ hụt) vì APK không báo web khi resume; đang dùng 45 giây/lần, để yên 3 phút thì dừng (tiết kiệm pin). Có bản web mới mà chủ chưa chạm trong 5 giây thì tự nạp lại.
@@ -79,15 +81,16 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 ## 4. Bẫy đã gặp
 
 1. **Ngày giờ trong Sheet**: Sheets tự đổi ô thành kiểu Date, và nếu múi giờ Sheet khác giờ VN thì `String(Date)` ra chuỗi hỏng, khoản bị lọc mất. Luôn đọc ô ngày giờ bằng `stamp()` / `normDay()` theo múi giờ Sheet. `repairDays` (cờ `FIX_DAY`) đã sửa dữ liệu cũ.
-2. **Chuỗi thành công thức**: nội dung bắt đầu bằng `= + - @` (ví dụ số tiền VPBank "- 70,000 đ") bị Sheets hiểu là công thức → `#ERROR!`, ghi 0đ. Mọi chuỗi ghi vào Sheet phải qua `txt()`.
-3. **Thông báo VPBank NEO**: số tiền nằm ở tiêu đề, dạng `- 70,000 đ` (khoản chi luôn có dấu trừ đầu, đây là dạng chuẩn); thân có Tài khoản / Số dư / nội dung. Không đọc được số tiền thì không ghi khoản 0đ.
-4. **Service worker kẹt bản cũ** (sw v5): clone bản lưu sau khi đã trả cho trang làm lỗi bị nuốt nên không bao giờ cập nhật. Bản v6 sửa và nạp lại trang khi thay v5. Thử service worker phải chạy trên `http://localhost` thật, vì route của Playwright không bắt yêu cầu do service worker gửi.
-5. **Ghép hai nguồn**: khoản từ thông báo và khoản nói/gõ phải được ghép, không ghi đôi; `resolve` chặn ghi lại; ghép sai thì sửa/xoá là tách ra.
-6. **APK cũ** phải mở lại 2 lần mới nhận bản web mới (trước PR 13). Web hiện nút Cập nhật khi có bản mới.
-7. **Play Protect** (chế độ chống lừa đảo nâng cao) chặn APK ngoài cửa hàng xin quyền đọc thông báo: tắt quét tạm thời hoặc cài qua `adb install`.
-8. **Máy chủ của Claude** bị chặn `github.io` và `dl.google.com`: build APK bằng GitHub Actions; kiểm Pages qua `gh api repos/.../actions/runs`, không mở trực tiếp.
-9. **Workflow APK bị từ chối push** nếu `main` có commit mới trong lúc build (bước "Ghi bản mới vào apk/" đỏ, APK đã build xong): chạy lại job lỗi một lần là xong. Tránh merge PR khác trong ~2 phút sau khi merge thay đổi `android/`.
-10. **Dữ liệu thật lọt vào test** (15/12/2026) đã buộc phải viết lại toàn bộ lịch sử git và force-push. Bản sao cũ phải fetch lại và reset theo `origin`, không bao giờ push lại commit cũ. Commit cũ vẫn mở được theo SHA qua `refs/pull` của PR 1–13.
+2. **Trùng tên lớp CSS**: `.mini` đã dùng cho thanh chia nhóm (cao 12px), lớp mới của khay phải đặt tên riêng (`.pmini`). Thêm lớp mới thì `grep` trước.
+3. **Chuỗi thành công thức**: nội dung bắt đầu bằng `= + - @` (ví dụ số tiền VPBank "- 70,000 đ") bị Sheets hiểu là công thức → `#ERROR!`, ghi 0đ. Mọi chuỗi ghi vào Sheet phải qua `txt()`.
+4. **Thông báo VPBank NEO**: số tiền nằm ở tiêu đề, dạng `- 70,000 đ` (khoản chi luôn có dấu trừ đầu, đây là dạng chuẩn); thân có Tài khoản / Số dư / nội dung. Không đọc được số tiền thì không ghi khoản 0đ.
+5. **Service worker kẹt bản cũ** (sw v5): clone bản lưu sau khi đã trả cho trang làm lỗi bị nuốt nên không bao giờ cập nhật. Bản v6 sửa và nạp lại trang khi thay v5. Thử service worker phải chạy trên `http://localhost` thật, vì route của Playwright không bắt yêu cầu do service worker gửi.
+6. **Ghép hai nguồn**: khoản từ thông báo và khoản nói/gõ phải được ghép, không ghi đôi; `resolve` chặn ghi lại; ghép sai thì sửa/xoá là tách ra.
+7. **APK cũ** phải mở lại 2 lần mới nhận bản web mới (trước PR 13). Web hiện nút Cập nhật khi có bản mới.
+8. **Play Protect** (chế độ chống lừa đảo nâng cao) chặn APK ngoài cửa hàng xin quyền đọc thông báo: tắt quét tạm thời hoặc cài qua `adb install`.
+9. **Máy chủ của Claude** bị chặn `github.io` và `dl.google.com`: build APK bằng GitHub Actions; kiểm Pages qua `gh api repos/.../actions/runs`, không mở trực tiếp.
+10. **Workflow APK bị từ chối push** nếu `main` có commit mới trong lúc build (bước "Ghi bản mới vào apk/" đỏ, APK đã build xong): chạy lại job lỗi một lần là xong. Tránh merge PR khác trong ~2 phút sau khi merge thay đổi `android/`.
+11. **Dữ liệu thật lọt vào test** (15/12/2026) đã buộc phải viết lại toàn bộ lịch sử git và force-push. Bản sao cũ phải fetch lại và reset theo `origin`, không bao giờ push lại commit cũ. Commit cũ vẫn mở được theo SHA qua `refs/pull` của PR 1–13.
 
 ## 5. Thử và lên bản
 
