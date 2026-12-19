@@ -5,7 +5,7 @@ const TZ = 'Asia/Ho_Chi_Minh';
 const SH = { GD: 'GiaoDich', TB: 'ThongBao', HOC: 'Hoc', LUAT: 'Luat', LOG: 'NhatKy' };
 const HDR = {
   GiaoDich: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
-  ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg'],
+  ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg', 'nhac'],
   Hoc: ['cum', 'nhom', 'diem'],
   Xoa: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao', 'xoaluc'],
   LuuTru: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],

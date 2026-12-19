@@ -41,6 +41,21 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await drain(); const n = sheets.GiaoDich.rows.filter(r => r[5] === 'web').length;
   await page.screenshot({ path: out + '/sau-da-ghi.png' });
   await page.waitForTimeout(6500);
+  // treo khoản chờ kèm việc cần nhắc: khay thu thành một dòng, chạm mở lại; bỏ treo thì về như cũ
+  await page.click('#pin [data-x=hold]'); await page.waitForSelector('#ht'); await page.fill('#ht', 'đòi lại tiền bạn'); await page.waitForTimeout(350);
+  await page.screenshot({ path: out + '/sau-treo-nhap.png' });
+  await page.click('#hgo'); await page.waitForTimeout(700);
+  await page.screenshot({ path: out + '/sau-treo-khoan-ke.png' }); // khoản treo xếp sau, khoản kế tiếp hiện lên
+  await page.waitForTimeout(4500);
+  await page.click('#pin [data-x=hold]'); await page.waitForSelector('#ht'); await page.fill('#ht', 'hỏi lại phí này'); await page.click('#hgo');
+  await page.waitForSelector('#pin .pinc.pmini'); await drain(); await page.waitForTimeout(4800); // chờ thông báo nổi tắt để ảnh rõ
+  const heldOk = sheets.ThongBao.rows.filter(r => r[7] === 'treo').length === 2 && sheets.ThongBao.rows.some(r => r[10] === 'đòi lại tiền bạn') && await page.$eval('#wn', e => e.classList.contains('hide'));
+  await page.screenshot({ path: out + '/sau-treo-khay.png' });
+  await page.click('#pin .pinc.pmini'); await page.waitForSelector('#pin .nh'); await page.waitForTimeout(300);
+  await page.screenshot({ path: out + '/sau-treo-mo.png' });
+  await page.click('#pin [data-x=hold]'); await page.waitForSelector('#hoff'); await page.waitForTimeout(350); await page.click('#hoff'); await page.waitForTimeout(300); await drain();
+  const unheld = !(await page.$('#pin .pinc.pmini')) && sheets.ThongBao.rows.filter(r => r[7] === 'treo').length === 1;
+  await page.waitForTimeout(4500);
   // trả lời khoản chờ: "Khoản khác" -> gõ -> Ghi
   await page.click('#pin [data-x=say]'); await page.fill('#pt', 'trà sữa với đồng nghiệp'); await page.click('#pgo'); await page.waitForTimeout(600);
   const pendLeft = await page.$$eval('#pin .pinc', x => x.length);
@@ -85,6 +100,6 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await p2.goto('http://site.test/so-tay/?a=AKfyTEST1234567890abcdef#k=khoasai1234567890');
   await p2.waitForTimeout(800);
   const leaked = await p2.$$eval('button.tx', x => x.length);
-  console.log(JSON.stringify({ instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
+  console.log(JSON.stringify({ heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
   await b.close();
 })();

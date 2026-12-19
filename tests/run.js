@@ -274,5 +274,18 @@ for (const [t, x, amt, nd] of cases) { const p = P(t, x); assert(p, x); assert.e
   assert(rows('ThongBao').filter(r => /fb:ok/.test(r[9] || '')).length === 3, 'khoá sai không đánh dấu đã gửi');
   delete props.FB_URL; delete props.FB_KEY; }
 assert.equal(sent.length, 0, 'không còn gọi Telegram');
+// treo khoản chờ kèm việc cần nhắc: web vẫn thấy (held), APK không nhắc lại; vẫn ghi được về sau
+{ noti({ title: '- 200,000 đ', text: 'Tài khoản: ****42\nSố dư: 800,000 đ\nung tien giup ban' });
+  const pid = () => api({ act: 'pending', key: K, held: 1 }).rows.find(r => r.nd.includes('ung tien giup'));
+  const h = pid(); assert(h && h.st !== 'treo');
+  assert(api({ act: 'hold', key: K, id: h.id, n: '= đòi lại tiền bạn' }).ok);
+  assert.equal(sheets.ThongBao.rows[0][10], 'nhac', 'Sheet cũ được thêm tiêu đề cột nhắc');
+  assert.equal(pid().st, 'treo'); assert.equal(pid().nh, '= đòi lại tiền bạn', 'chuỗi đầu = không thành công thức');
+  assert(!api({ act: 'pending', key: K }).rows.some(r => r.id === h.id), 'APK không thấy khoản treo');
+  assert(api({ act: 'hold', key: K, id: h.id, off: 1 }).ok); assert.equal(pid().st, 'dahoi'); assert.equal(pid().nh, undefined);
+  api({ act: 'hold', key: K, id: h.id, n: 'đòi lại' });
+  const r = api({ act: 'resolve', key: K, id: h.id, c: 'Quan hệ & Quà' }); assert(r.ok && r.row.a === -200000, 'khoản treo vẫn ghi được');
+  assert(!pid(), 'ghi xong thì hết treo');
+  assert.equal(api({ act: 'hold', key: K, id: h.id, n: 'x' }).err, 'done', 'khoản đã ghi không treo lại'); }
 console.log('TẤT CẢ ĐỀU QUA: ' + rows('GiaoDich').length + ' giao dịch, ' + rows('ThongBao').length + ' thông báo');
 module.exports = { G, props, post, ctx, sheets };

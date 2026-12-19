@@ -153,7 +153,7 @@ const TZ = 'Asia/Ho_Chi_Minh';
 const SH = { GD: 'GiaoDich', TB: 'ThongBao', HOC: 'Hoc', LUAT: 'Luat', LOG: 'NhatKy' };
 const HDR = {
   GiaoDich: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
-  ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg'],
+  ThongBao: ['id', 'luc', 'app', 'tieude', 'noidung', 'sotien', 'taikhoan', 'trangthai', 'giaodich', 'msg', 'nhac'],
   Hoc: ['cum', 'nhom', 'diem'],
   Xoa: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao', 'xoaluc'],
   LuuTru: ['id', 'ngay', 'sotien', 'nhom', 'ghichu', 'nguon', 'taoluc', 'ref', 'thongbao'],
@@ -479,7 +479,7 @@ function matchNotiToTx(tb) {
 }
 function matchTxToNoti(tx) {
   const amt = +tx.sotien;
-  const cands = readAll(SH.TB).filter(t => (t.trangthai === 'moi' || t.trangthai === 'dahoi') && +t.sotien === amt && Math.abs(new Date(normDay(t.luc)) - new Date(normDay(tx.ngay))) <= 864e5);
+  const cands = readAll(SH.TB).filter(t => /^(moi|dahoi|treo)$/.test(t.trangthai) && +t.sotien === amt && Math.abs(new Date(normDay(t.luc)) - new Date(normDay(tx.ngay))) <= 864e5);
   if (!cands.length) return false;
   const t = nearest(cands, x => gapMs(tx, x));
   setCells(SH.TB, t._row, { trangthai: 'khop', giaodich: tx.id });
@@ -623,11 +623,21 @@ function api(b) {
       withLock(reparseNoti);
       const L = loadBrain();
       // g = nhóm đoán từ nội dung chuyển khoản, để nút "Ghi <nhóm>" trên thông báo
-      return { ok: true, rows: readAll(SH.TB).filter(t => t.trangthai === 'moi' || t.trangthai === 'dahoi' || t.trangthai === 'khongdoc').map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); return { id: t.id, luc: stamp(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
+      // khoản anh treo lại (kèm việc cần nhắc) chỉ trả cho web (held), APK không nhắc lại
+      const open = b.held ? /^(moi|dahoi|khongdoc|treo)$/ : /^(moi|dahoi|khongdoc)$/;
+      return { ok: true, rows: readAll(SH.TB).filter(t => open.test(t.trangthai)).map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); const o = { id: t.id, luc: stamp(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; if (t.trangthai === 'treo') o.nh = String(t.nhac || ''); return o; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
     }
+    // treo khoản lại, chưa ghi, kèm một việc cần nhắc; off = bỏ treo
+    if (act === 'hold') return withLock(() => {
+      const t = findRow(SH.TB, b.id); if (!t || !/^(moi|dahoi|khongdoc|treo)$/.test(t.trangthai)) return { ok: false, err: 'done' };
+      const s = sheet(SH.TB), col = HDR.ThongBao.indexOf('nhac') + 1;
+      if (s.getRange(1, col).getValues()[0][0] !== 'nhac') s.getRange(1, col).setValue('nhac'); // Sheet cũ chưa có cột
+      setCells(SH.TB, t._row, b.off ? { trangthai: 'dahoi', nhac: '' } : { trangthai: 'treo', nhac: String(b.n || '').slice(0, 200) });
+      return { ok: true };
+    });
     if (act === 'resolve') return withLock(() => {
       const t = findRow(SH.TB, b.id); if (!t) return { ok: false };
-      if (!/^(moi|dahoi|khongdoc)$/.test(t.trangthai)) return { ok: false, err: 'done' };
+      if (!/^(moi|dahoi|khongdoc|treo)$/.test(t.trangthai)) return { ok: false, err: 'done' };
       if (b.skip) { setCells(SH.TB, t._row, { trangthai: b.skip === 'x' ? 'khongtinh' : 'boqua' }); return { ok: true }; }
       if (!ViCore.CAT[b.c]) return { ok: false };
       const r = notiToTx(t, b.c, String(b.n || ''));
@@ -635,7 +645,7 @@ function api(b) {
       return { ok: true, row: pub(r) };
     });
     if (act === 'resolveText') return withLock(() => {
-      const t = findRow(SH.TB, b.id); if (!t || !/^(moi|dahoi|khongdoc)$/.test(t.trangthai)) return { ok: false, err: 'done' };
+      const t = findRow(SH.TB, b.id); if (!t || !/^(moi|dahoi|khongdoc|treo)$/.test(t.trangthai)) return { ok: false, err: 'done' };
       const r = notiFromText(t, String(b.text || '').slice(0, 300));
       if (r.err) return { ok: false, err: r.err };
       return { ok: true, row: pub(r) };

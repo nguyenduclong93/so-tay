@@ -110,6 +110,11 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .pc.gh{background:transparent;border-color:var(--line);color:var(--mute)}.pc.gh .mi{width:28px;height:28px;display:grid;place-items:center}.pc.gh svg{width:18px;height:18px}
 .pc:active{transform:scale(.92)}
 .pinc.in{animation:pinIn .32s cubic-bezier(.22,1,.36,1)}
+/* khoản treo: vẫn ở khay chờ, kèm việc cần nhắc; chỉ còn khoản treo thì khay thu thành một dòng */
+.pinc .nh{display:flex;align-items:center;gap:6px;width:calc(100% - 24px);margin:2px 12px 4px;padding:7px 10px;border:0;border-radius:12px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;text-align:left}
+.pinc .nh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pinc .nh svg,.pinc.pmini .ph>svg{flex:none;color:var(--warn)}
+.pinc.pmini{padding:8px 0;cursor:pointer}.pinc.pmini .ph{gap:8px}.pinc.pmini .t{flex:1;min-width:0;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pinc.pmini .amt{font-size:15px}
+.pinc .hold{border:0;background:none;color:var(--warn);font:inherit;font-size:12.5px;font-weight:700;padding:6px 4px;white-space:nowrap}
 @keyframes pinIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
 @media (max-width:370px){.pin{bottom:calc(100px + env(safe-area-inset-bottom));padding:0 6px}.pgrid{gap:5px;padding:8px 8px 0}.pc{font-size:10.5px;letter-spacing:-.01em;padding:0}}
 .tag{font-size:11.5px;font-weight:700;color:var(--warn);display:inline-flex;gap:6px;align-items:center}
@@ -371,7 +376,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='15/12/2026 (sửa lỗi kẹt bản cũ, gọn nội dung chuyển khoản)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='19/12/2026 (treo khoản chờ kèm việc cần nhắc)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -455,6 +460,7 @@ async function run(o){const y=o.body,keep={keep:document.visibilityState==='hidd
    if(e.message==='cat'&&y.row)j=await call('resolve',{id:y.id,c:y.row.c,n:y.row.n},keep); // máy chủ không đoán được thì dùng nhóm máy đã đoán
    else if(e.message==='done'){if(y.row){ROWS=ROWS.filter(r=>r.id!==y.row.id);ch=true}RESYNC=1;return ch}else throw e}
   if(j.row&&y.row){remap(y.row.id,j.row.id);take(j.row)}RESYNC=1;return ch}
+ if(o.k==='hold'){await call('hold',pick(y,'id','n','off'),keep).catch(e=>{if(isNet(e)||e.message==='auth')throw e});return false}
  if(o.k==='raw'){await call(y.act,y.data,keep);return false}
  return false}
 // sau khi tải từ máy chủ: phủ lại các thao tác chưa gửi xong để không thấy khoản "nhảy" ra vào
@@ -463,7 +469,8 @@ function overlay(){for(const o of OUT){const y=o.body;
  if(o.k==='delete')ROWS=ROWS.filter(r=>r.id!==y.id);
  if(o.k==='restore'&&!rowById(y.id))ROWS.push(Object.assign({},y.row));
  if(o.k==='update'){const r=rowById(y.id);if(r)Object.assign(r,{a:-Math.abs(y.a),c:y.c,n:y.n,d:y.d})}
- if(o.k==='resolve'||o.k==='resolveText'){PEND=PEND.filter(p=>p.id!==y.id);if(y.row&&!rowById(y.row.id))ROWS.push(Object.assign({},y.row))}}}
+ if(o.k==='resolve'||o.k==='resolveText'){PEND=PEND.filter(p=>p.id!==y.id);if(y.row&&!rowById(y.row.id))ROWS.push(Object.assign({},y.row))}}
+ PEND.forEach(p=>{const h=HOLDS[p.id];if(h){p.st='treo';p.nh=h.n}else if(p.st==='treo'&&HOLDS[p.id]===null){p.st='dahoi';p.nh=''}})}
 // đóng app / chuyển app: gửi luôn các thao tác đang giữ
 function flush(){let any=false;OUT.forEach(o=>{if(o.at){o.at=0;any=true}});if(any){saveOut();pump()}}
 addEventListener('pagehide',flush);
@@ -485,13 +492,13 @@ async function doSync(){
   const d=NOW(),q=dkey(new Date(d.getFullYear(),d.getMonth()-1,1)),from=quick?q:(FROM&&FROM<startDefault()?FROM:startDefault());
   // Một lượt gọi "boot" (meta + danh sách + khoản chờ). Máy chủ cũ chưa có thì lùi về cách gọi riêng từng phần.
   let m,l,p;
-  if(!NOBOOT)try{const j=await call('boot',{from,to:'9999-12-31'});try{localStorage.removeItem('st.noboot')}catch(_){}if(!j.meta||!j.list||!j.pending)throw new Error('old');m=j.meta;l=j.list;p=j.pending}catch(e){if(String(e.message)==='auth')throw e;NOBOOT=true;try{localStorage.setItem('st.noboot',Date.now())}catch(_){}}
-  if(!l){[m,l,p]=await Promise.all([quick?null:call('meta'),call('list',{from,to:'9999-12-31'}),call('pending')])}
+  if(!NOBOOT)try{const j=await call('boot',{from,to:'9999-12-31',held:1});try{localStorage.removeItem('st.noboot')}catch(_){}if(!j.meta||!j.list||!j.pending)throw new Error('old');m=j.meta;l=j.list;p=j.pending}catch(e){if(String(e.message)==='auth')throw e;NOBOOT=true;try{localStorage.setItem('st.noboot',Date.now())}catch(_){}}
+  if(!l){[m,l,p]=await Promise.all([quick?null:call('meta'),call('list',{from,to:'9999-12-31'}),call('pending',{held:1})])}
   if(m)applyMeta(m);
   // trong lúc tải có thao tác vừa gửi xong: dữ liệu này cũ hơn trên máy, bỏ qua và tải lại sau
   if(DONE!==g0||INFL){RESYNC=1;setSync(0,'đã đồng bộ');pump();return}
   if(quick)ROWS=ROWS.filter(r=>r.d<q).concat(l.rows);else{ROWS=l.rows;FROM=from;FULL=Date.now()}
-  PEND=p.rows;ASK=p.askAfter||30;overlay()
+  PEND=p.rows;ASK=p.askAfter||30;keepHolds();overlay()
   saveCache();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));if(sig()!==before)refresh()}
  catch(e){setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
 async function ensure(from){if(FROM&&from>=FROM)return;const to=FROM?dkey(new Date(new Date(FROM+'T00:00:00').getTime()-864e5)):'9999-12-31';const j=await call('list',{from,to});const seen=new Set(ROWS.map(r=>r.id));ROWS=ROWS.concat(j.rows.filter(r=>!seen.has(r.id)));FROM=from;saveCache()}
@@ -562,25 +569,37 @@ function commit(items,text,refine){
 // Khoản ngân hàng chưa ghi: ghim đầu trang (mọi tab trừ Cài đặt), mỗi lần một khoản, cũ nhất trước.
 // Đủ 9 nhóm bày sẵn, vị trí cố định để quen tay; nhóm máy đoán được tô viền. Chạm một lần là ghi, khoản kế tiếp trượt vào.
 const SHORT={'Quan hệ & Quà':'Quan hệ','Sức khỏe & Cá nhân':'Sức khỏe','Giải trí & Du lịch':'Giải trí','Hoá đơn & Công việc':'Hoá đơn'};
-let PFOC=null,PLAST=null;
-const pendOk=()=>{const ok=PEND.filter(w=>w.a&&w.st!=='khongdoc').sort((a,b)=>String(a.luc).localeCompare(String(b.luc)));const i=PFOC?ok.findIndex(w=>w.id===PFOC):-1;if(i>0)ok.unshift(ok.splice(i,1)[0]);return ok};
+let PFOC=null,PLAST=null,PEXP=null;
+// Khoản treo (anh chưa muốn ghi, cần nhắc một việc): vẫn nằm ở khay chờ, xếp sau khoản chưa xử lý, không đếm vào số đỏ.
+// Lưu cả trên máy (st.hold) để máy chủ chưa lên bản vẫn giữ được; null = vừa bỏ treo.
+let HOLDS={};try{HOLDS=JSON.parse(localStorage.getItem('st.hold')||'{}')||{}}catch(e){}
+const saveHolds=()=>{try{localStorage.setItem('st.hold',JSON.stringify(HOLDS))}catch(e){}};
+function keepHolds(){const ids=new Set(PEND.map(p=>p.id));for(const k in HOLDS)if(!ids.has(k))delete HOLDS[k];saveHolds()}
+const held=w=>w.st==='treo';
+const pinI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>';
+const pendOk=()=>{const ok=PEND.filter(w=>w.a&&w.st!=='khongdoc').sort((a,b)=>(held(a)-held(b))||String(a.luc).localeCompare(String(b.luc)));const i=PFOC?ok.findIndex(w=>w.id===PFOC):-1;if(i>0)ok.unshift(ok.splice(i,1)[0]);return ok};
 const micI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 function renderPend(focusId){
  if(focusId)PFOC=focusId;
  const ok=pendOk(),bad=PEND.filter(w=>!w.a||w.st==='khongdoc'),w=ok[0];
- $('wn').textContent=ok.length;$('wn').classList.toggle('hide',!ok.length);
+ const nw=ok.filter(x=>!held(x)).length;$('wn').textContent=nw;$('wn').classList.toggle('hide',!nw);
  $('pendTop').innerHTML=bad.length?`<div class="unread"><span>${bad.length} thông báo ngân hàng không đọc được số tiền</span><button class="btn sm ghost" data-x="badskip">Bỏ qua</button></div>`:'';
  const pin=$('pin');pin.classList.toggle('hide',!w||view==='set');if(!w||view==='set')document.documentElement.style.setProperty('--trayH','0px');
  if(!w){pin.innerHTML='';PLAST=null;return}
- const g=w.g&&COLOR[w.g]?w.g:'',t=String(w.luc);
+ const g=w.g&&COLOR[w.g]?w.g:'',t=String(w.luc),h=held(w),nh=esc(w.nh||'Đang treo, chưa ghi');
+ // chỉ còn khoản treo: thu thành một dòng nhắc việc, chạm để mở
+ if(h&&PEXP!==w.id){pin.innerHTML=`<div class="pinc pmini${PLAST&&PLAST!==w.id?' in':''}" data-pid="${esc(w.id)}" data-x="open" role="button" aria-label="Mở khoản treo"><div class="ph">${pinI}<span class="t">${nh}</span><span class="amt num">−${vnd(w.a)}</span>${ok.length>1?`<span class="cnt num">+${ok.length-1}</span>`:''}</div></div>`;PLAST=w.id;return}
  pin.innerHTML=`<div class="pinc${PLAST&&PLAST!==w.id?' in':''}" data-pid="${esc(w.id)}">
- <div class="ph"><span class="tag" title="Ngân hàng báo, chưa ghi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 10h18L12 4zM5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg></span><span class="amt num">−${vnd(w.a)}</span>${ok.length>1?`<span class="cnt num">1/${ok.length}</span>`:''}<span class="sp"></span><button class="skip" data-x="skipx">Không tính</button></div>
- <span class="nd">${esc(t.slice(11,16))}${t.slice(0,10)!==dkey(NOW())?' '+esc(t.slice(8,10))+'/'+esc(t.slice(5,7)):''}${clean(w.nd)?' · '+esc(clean(w.nd)):''}</span>
+ <div class="ph"><span class="tag" title="Ngân hàng báo, chưa ghi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 10h18L12 4zM5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg></span><span class="amt num">−${vnd(w.a)}</span>${ok.length>1?`<span class="cnt num">1/${ok.length}</span>`:''}<span class="sp"></span><button class="hold" data-x="hold">${h?'Sửa nhắc':'Treo'}</button><button class="skip" data-x="skipx">Không tính</button></div>
+ ${h?`<button class="nh" data-x="fold" aria-label="Thu gọn">${pinI}<span>${nh}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>`:''}<span class="nd">${esc(t.slice(11,16))}${t.slice(0,10)!==dkey(NOW())?' '+esc(t.slice(8,10))+'/'+esc(t.slice(5,7)):''}${clean(w.nd)?' · '+esc(clean(w.nd)):''}</span>
  <div class="pgrid">${CATS.map(([c])=>`<button class="pc${c===g?' on':''}" data-pc="${esc(c)}" aria-label="Ghi vào ${esc(c)}">${ico(c)}<span class="l">${esc(SHORT[c]||c)}</span></button>`).join('')}<button class="pc gh" data-x="say"><span class="mi">${micI}</span><span class="l">Ghi chú</span></button></div></div>`;
  PLAST=w.id}
 // chiều cao khay để chừa chỗ cuối trang và đẩy thông báo nổi lên trên khay
 if(window.ResizeObserver)new ResizeObserver(()=>{const p=$('pin'),h=p.classList.contains('hide')?0:p.offsetHeight+10;document.documentElement.style.setProperty('--trayH',h+'px')}).observe($('pin'));
 $('pin').onclick=e=>{const b=e.target.closest('[data-pc],[data-x]');if(!b)return;const w=PEND.find(p=>p.id===b.closest('[data-pid]').dataset.pid);if(!w)return;
+ if(b.dataset.x==='open'){PEXP=w.id;PLAST=w.id;return renderPend()}
+ if(b.dataset.x==='fold'){PEXP=null;PLAST=w.id;return renderPend()}
+ if(b.dataset.x==='hold')return holdSheet(w);
  if(PFOC===w.id)PFOC=null;
  if(b.dataset.pc)return resolvePend(w,{c:b.dataset.pc,n:''});
  if(b.dataset.x==='say')return pendSay(w);
@@ -606,6 +625,13 @@ function pendSay(w){openSheet(`<h3>Khoản ${vnd(w.a)} là gì?</h3><p class="le
    snack(r.row?'Đã ghi '+names([r.row]):'Đã xử lý khoản này','Hoàn tác',()=>{if(r.row){enq({k:'delete',ids:[r.row.id],body:{id:r.row.id}});ROWS=ROWS.filter(x=>x.id!==r.row.id)}PEND.push(w);saveCache();refresh()},UNDO_MS)}
   catch(e){if(e.j&&e.j.err==='cat'){$('snack').classList.remove('on');openSheet(`<h3>"${esc(v)}" thuộc nhóm nào?</h3><p class="lead">${vnd(w.a)}</p>${catGrid()}`);$('cg').onclick=ev=>{const c=ev.target.closest('[data-c]');if(c){closeSheet();resolvePend(w,{c:c.dataset.c,n:v})}}}
    else if(e.message==='done'){PEND=PEND.filter(x=>x.id!==w.id);saveCache();refresh();snack('Khoản này đã được xử lý')}else snack('Lỗi kết nối, chưa ghi.')}}}
+// Treo: chưa ghi, khoản ở lại khay chờ kèm việc cần nhắc. Gửi ngay (không giữ), Hoàn tác trả lại như cũ.
+function holdSheet(w){const h=held(w);openSheet(`<h3>Treo khoản ${vnd(w.a)}</h3><p class="lead">${clean(w.nd)?esc(clean(w.nd))+' · ':''}chưa ghi, vẫn nằm ở khay chờ để nhắc anh</p><div class="fld"><textarea id="ht" placeholder="Việc cần nhắc, vd: đòi lại tiền anh Nam" aria-label="Việc cần nhắc">${esc(w.nh||'')}</textarea></div><button class="btn pri wide" id="hgo">${h?'Lưu nhắc':'Treo'}</button>${h?'<button class="btn ghost wide" id="hoff" style="margin-top:8px">Bỏ treo</button>':''}`);
+ const t=$('ht');setTimeout(()=>t.focus(),60);$('hgo').onclick=()=>{closeSheet();setHold(w,true,t.value.trim().slice(0,200))};if(h)$('hoff').onclick=()=>{closeSheet();setHold(w,false,'')}}
+function setHold(w,on,n,quiet){const was={on:held(w),n:w.nh||''};
+ w.st=on?'treo':(w.st==='treo'?'dahoi':w.st);w.nh=on?n:'';HOLDS[w.id]=on?{n}:null;saveHolds();PEXP=null;PLAST=w.id;
+ enq({k:'hold',ids:[w.id],body:on?{id:w.id,n}:{id:w.id,off:1}});saveCache();refresh();
+ if(!quiet)snack(on?'Đã treo, khoản vẫn ở khay chờ':'Đã bỏ treo','Hoàn tác',()=>setHold(w,was.on,was.n,1))}
 function resolvePend(w,body){if(body.skip)return finishPend(w,'resolve',body);finishPend(w,'resolve',{},body.c,body.n||'',body.n)}
 // xử lý khoản ngân hàng ngay trên máy; giữ vài giây rồi mới gửi để Hoàn tác trả lại y nguyên
 function finishPend(w,k,body,c,n,sendN){
