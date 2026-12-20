@@ -376,7 +376,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='19/12/2026 (treo khoản chờ kèm việc cần nhắc)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='20/12/2026 (widget heo đất)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -403,7 +403,13 @@ const oMoney=v=>showO?vnd(v):'<span class="mask">••••••</span>';
 let ROWS=[],FROM=null,PEND=[],ASK=30,META=null;
 const CK='st.cache.v1';
 let FULL=0;
-function saveCache(){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),full:FULL,meta:META,rows:ROWS,from:FROM,pend:PEND}))}catch(e){}}
+function saveCache(){pushWidget();try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),full:FULL,meta:META,rows:ROWS,from:FROM,pend:PEND}))}catch(e){}}
+// widget heo đất ngoài màn hình chính (APK 1.7+): đưa số tóm tắt sang app mỗi khi dữ liệu đổi
+let WT=null;
+function pushWidget(){if(!NAT||!NAT.widget||!META)return;clearTimeout(WT);WT=setTimeout(()=>{try{
+ const k=CURM(),d=dkey(NOW()),ok=pendOk();
+ NAT.widget(JSON.stringify({m:k,cur:Math.round(cum(daily(k),elapsed(k))),avg:Math.round(avgPrev(k,3,lifeSum)),d,
+  today:Math.round(ROWS.filter(r=>r.d===d).reduce((a,b)=>a+Math.abs(b.a),0)),pend:ok.filter(x=>!held(x)).length,h:ok.filter(held).map(x=>x.id),t:Date.now()}))}catch(e){}},400)}
 function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!c.meta)return false;applyMeta(c.meta);ROWS=c.rows||[];FROM=c.from;PEND=c.pend||[];FULL=c.full||0;return true}catch(e){return false}}
 function applyMeta(m){META={cats:m.cats,personal:m.personal,work:m.work,askAfter:m.askAfter};CATS=m.cats;COLOR={};CATS.forEach(([n,col])=>COLOR[n]=col);$('cpers').value=m.personal||'';$('cwork').value=m.work||'';$('cask').value=m.askAfter||30}
 // ---------- thao tác hiện ngay trên máy, gửi máy chủ ở chế độ nền ----------
@@ -643,6 +649,7 @@ function finishPend(w,k,body,c,n,sendN){
   if(!cancel(op)){if(!op.body.row){snack('Đã gửi lên sổ, không hoàn tác được');return}enq({k:'delete',ids:[op.body.row.id],body:{id:op.body.row.id}})}
   if(op.body.row)ROWS=ROWS.filter(x=>x.id!==op.body.row.id);PEND.push(w);saveCache();refresh()},UNDO_MS)}
 window.openPending=id=>{show('home');renderPend(id);sync()};
+window.nativeMic=()=>{show('home');if(canMic)startMic();else openType('')}; // nút mic trên widget
 
 // ---------- trang Hôm nay ----------
 function renderHome(){
@@ -902,7 +909,7 @@ setInterval(()=>{const n=Date.now(),gap=n-lastTick,f=document.hasFocus();lastTic
  if(document.visibilityState==='visible'&&n-lastTouch<18e4&&n-lastSync>45e3)sync()},5000);
 
 $('ver').textContent='Bản web '+VER+'.';
-loadCache();overlay();pump();
+loadCache();overlay();pump();pushWidget();
 if(!RULES)call('rules').then(j=>{RULES=j.rules;try{localStorage.setItem('st.rules',JSON.stringify(RULES))}catch(e){}}).catch(()=>{});
 const p0=qs.get('p')||hs.get('p');
 renderHome();if(p0)renderPend(p0);

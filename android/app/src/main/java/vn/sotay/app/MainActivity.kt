@@ -57,6 +57,8 @@ class MainActivity : Activity() {
         }
         if (i?.getBooleanExtra("update", false) == true) checkUpdate(true)
         i?.getStringExtra("p")?.let { id -> web?.evaluateJavascript("window.openPending&&openPending(" + JSONObject.quote(id) + ")", null) }
+        // nút mic trên widget: trang đã mở thì nghe luôn, chưa mở thì chờ trang nạp xong (onPageFinished)
+        if (i?.getBooleanExtra("mic", false) == true && web != null) { i.removeExtra("mic"); js("window.nativeMic&&nativeMic()") }
     }
 
     override fun onResume() { super.onResume(); route() }
@@ -85,6 +87,7 @@ class MainActivity : Activity() {
             }
             override fun onPageFinished(v: WebView, url: String) {
                 v.requestFocus()
+                if (intent?.getBooleanExtra("mic", false) == true) { intent.removeExtra("mic"); v.evaluateJavascript("window.nativeMic&&nativeMic()", null); return }
                 if (intent?.getStringExtra("p") == null) v.postDelayed({ getSystemService(InputMethodManager::class.java).showSoftInput(v, 0) }, 300)
             }
         }
@@ -103,6 +106,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun key(): String = Store.webKey(this@MainActivity)
         @JavascriptInterface fun listen() { runOnUiThread { startListening() } }
         @JavascriptInterface fun openSetup() { runOnUiThread { showSetup = true; route() } }
+        /** Số tóm tắt cho widget heo đất ngoài màn hình chính. */
+        @JavascriptInterface fun widget(json: String) { HeoWidget.save(this@MainActivity, json) }
     }
 
     private fun js(code: String) = web?.evaluateJavascript(code, null)

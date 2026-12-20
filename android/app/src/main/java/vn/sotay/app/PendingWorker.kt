@@ -23,12 +23,16 @@ class PendingWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
         val c = applicationContext
         val url = Store.endpoint(c); val key = Store.webKey(c)
         if (url.isEmpty() || key.isEmpty()) return Result.success()
+        HeoWidget.refresh(c) // mặt heo theo giờ giấc, ngày tháng
         val h = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
         if (h < 7 || h >= 23) return Result.success()
         val j = Net.post(url, JSONObject().put("act", "pending").put("key", key).toString()) ?: return Result.retry()
         if (!j.optBoolean("ok")) return Result.success()
         val askAfter = j.optInt("askAfter", 30) * 60000L
         val rows = j.optJSONArray("rows") ?: return Result.success()
+        HeoWidget.setPending(c, (0 until rows.length()).map { rows.getJSONObject(it) }
+            .filter { it.optLong("a") != 0L && it.optString("st") != "khongdoc" && it.optString("st") != "treo" }.map { it.optString("id") })
+        HeoWidget.refresh(c)
         val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh") }
         for (i in 0 until rows.length()) {
             val r = rows.getJSONObject(i)
