@@ -14,6 +14,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 - Thông báo ngân hàng là **lưới an toàn, không tự ghi**: khoản chưa được nhập tay thì app hỏi lại (thông báo không cho biết mua gì).
 - **Treo khoản chờ** (19/12/2026): khoản chủ chưa muốn ghi thì bấm Treo, kèm một việc cần nhắc (vd đòi lại tiền). Khoản vẫn ở khay chờ, xếp sau khoản chưa xử lý, không đếm vào số đỏ; chỉ còn khoản treo thì khay thu thành một dòng nhắc, chạm để mở. Vẫn ghi nhóm hoặc Không tính được bất cứ lúc nào; nhập tay trùng số tiền thì tự khớp như khoản chờ thường. APK không nhắc khoản treo.
 - Không gọi AI trong vòng dùng hằng ngày. Bóc tách và phân loại bằng luật (`core/parser.js`), học thêm từ cách chủ sửa (tab `Hoc`, `Luat`).
+- **Widget heo đất** (20/12/2026, APK 1.7+): ô ngoài màn hình chính, heo đất đổi mặt + câu nói ngắn, số chi sinh hoạt tháng (cùng cách tính thẻ chính: không Gia đình, Others), tổng hôm nay, nút mic mở app nghe luôn. Chủ chỉ muốn nhân vật trên màn hình chính, **không** làm nhân vật nổi đè app khác. Mặt heo theo thứ tự: 23h–6h ngủ; web không đưa số quá 3 ngày ngủ; có khoản chờ (không tính khoản treo) thì hỏi; còn lại so dự phóng tháng với TB 3 tháng: <0,9 vui, ≤1,1 bình thường, ≤1,25 lo, hơn nữa hoảng. Chưa đủ 3 ngày hoặc chưa có TB thì bình thường.
 - Telegram bot đã **bỏ** (11/12/2026). Mọi tham chiếu Telegram còn sót là lỗi thời.
 
 ## 2. Kiến trúc
@@ -39,6 +40,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 | `scripts/build-gs.sh` | Gộp `core/parser.js` + `apps-script/*.gs` thành `dist/Code.gs`, đồng thời chép `core/parser.js` sang `docs/parser.js`. **Sửa parser thì chạy lại script này**, đừng sửa tay `docs/parser.js` hay `dist/Code.gs` |
 | `docs/` | Web app trên GitHub Pages: `index.html` (toàn bộ giao diện), `sw.js` (service worker), `parser.js` (bản chép) |
 | `android/` | APK Kotlin: `BankListener` (đọc noti), `SendWorker` (gửi nền), `PendingWorker` (nhắc khoản sót), `NotiAction` (nút trên thông báo), `Updater` (tự cập nhật từ `apk/`), `MainActivity` (WebView) |
+| `scripts/mascot.py` | Vẽ heo đất của widget: sinh `android/.../drawable/heo_*.xml` (đừng sửa tay) và SVG xem trước |
 | `apk/` | APK đã ký + `version.json` (do GitHub Actions ghi, đừng sửa tay) |
 | `tests/` | `run.js` (máy chủ với Google giả lập), `web.js` (Playwright, chụp ảnh), `speed.js` (đo tốc độ mở) |
 
@@ -64,6 +66,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 
 - Gói `vn.sotay.app`, minSdk 26. Địa chỉ web và nơi tự cập nhật lấy từ repo lúc build (`BuildConfig.WEB_URL`, `UPDATE_BASE`, theo `GITHUB_REPOSITORY`; build trên máy thêm `-PstRepo=chu/so-tay`), nên fork tự trỏ về repo của mình. Máy chủ: thiếu Script Property `WEB_URL` thì dùng web của repo gốc. Lọc OTP trên máy, gửi nguyên văn thông báo của các app trong `BANK_APPS` (mặc định VPBank NEO `com.vnpay.vpbankonline`).
 - Khoản sót sau `ASK_AFTER_MIN` phút: thông báo cục bộ với nút "Ghi: <nhóm đoán>", ô Nói/Gõ (RemoteInput), "Không tính". Không nhắc từ 23h đến 7h.
+- Widget `HeoWidget` không tự gọi mạng: web gọi `SoTayNative.widget(json)` trong `saveCache` (giãn 400 ms) với `{m, cur, avg, d, today, pend, h, t}`; `PendingWorker` (15 phút) cập nhật số khoản chờ (trừ id treo `h` web gửi) và vẽ lại. Android 12+ chọn bố cục theo cỡ ô (`widget_heo` rộng, `widget_heo_small` từ 2×2). Nút mic mở `MainActivity` với extra `mic`, trang gọi `window.nativeMic`.
 - Hạn chế đổi APK: cài ngoài cửa hàng hay bị Play Protect chặn. Tính năng mới ưu tiên làm ở web.
 
 ## 3. Giao diện đã chốt
@@ -105,9 +108,10 @@ node tests/speed.js                    # đo tốc độ mở
 - **Dữ liệu test luôn là dữ liệu giả** (tài khoản, tên, số dư, nội dung). Không bao giờ dán thông báo hay ảnh chụp thật vào test, commit, PR, ảnh minh hoạ.
 - Lên bản web: merge vào `main` là Pages tự build từ `docs/`. Nhớ đổi `VER` (và `sw.js` nếu đụng tới).
 - Lên bản máy chủ: workflow `apps-script.yml` tự chạy khi `main` đổi `apps-script/`, `core/`, `scripts/build-gs.sh`: gộp, chạy thử, đẩy bằng clasp, cập nhật đúng bản triển khai đang dùng (giữ URL), kiểm web app, hỏng thì quay về bản cũ. Cần secret `CLASPRC_JSON`, `ST_SCRIPT_ID` (tuỳ chọn `ST_DEPLOY_ID`); thiếu thì chỉ chạy thử. Cách dự phòng: trong trình soạn Apps Script thay nội dung bằng `dist/Code.gs`, Lưu, rồi Triển khai › Quản lý triển khai › bút chì › Phiên bản mới (giữ URL).
-- Lên bản APK: workflow `android.yml` chạy khi `main` đổi `android/`. Có secret `ST_KEYSTORE_B64`, `ST_PASS` thì build bản ký, ghi `apk/sotay.apk` + `version.json` (APK tự cập nhật đọc tệp này). Thiếu thì chỉ `assembleDebug` để kiểm biên dịch. Keystore không bao giờ vào repo.
+- Lên bản APK: workflow `android.yml` chạy khi `main` đổi `android/`. Có secret `ST_KEYSTORE_B64`, `ST_PASS` thì build bản ký, ghi `apk/sotay.apk` + `version.json` (APK tự cập nhật đọc tệp này). Thiếu thì chỉ `assembleDebug` để kiểm biên dịch. PR đụng `android/` cũng chỉ chạy `assembleDebug` (không phát hành), dùng để kiểm biên dịch trước khi merge vì máy chủ Claude không build Android được. Keystore không bao giờ vào repo.
 
 ## 6. Ý tưởng đang để ngỏ
 
 - Nhập sao kê ngân hàng để đối chiếu khoản sót (tính năng "chia sẻ biến động số dư" của VPBank chỉ là web push, không thay được APK).
 - Đổi icon APK theo logo "Sóng giọng" (cần build APK mới).
+- Widget: chưa có hoạt ảnh (heo chớp mắt bằng `ViewFlipper`), chưa có tuỳ chọn ẩn số tiền khi người khác nhìn màn hình.
