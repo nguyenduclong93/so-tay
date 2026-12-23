@@ -1,6 +1,6 @@
 {
- "versionCode": 6,
- "versionName": "1.6",
- "sha256": "ac5591c75370e153cc63dcf47557d759fca4adb994142e9d3b36e1cc807ffe4c",
- "notes": "Sẵn sàng chia sẻ: README tự triển khai, bỏ gắn cứng repo gốc (#14)"
+ "versionCode": 11,
+ "versionName": "1.11",
+ "sha256": "c288c80d761b32929da0847017aea87203130462b6306330cb93feff6b6d0f2c",
+ "notes": "Widget heo đất + APK nhắc nợ (#21)"
 }
