@@ -30,7 +30,7 @@ class HeoWidget : AppWidgetProvider() {
         private const val P = "heo"
         private val VN: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
 
-        /** Web gửi: {m: "yyyy-MM", cur: chi sinh hoạt đến hôm nay, avg: TB 3 tháng trước, d: "yyyy-MM-dd", today, pend, h: [id khoản treo], t}. */
+        /** Web gửi: {m: "yyyy-MM", cur: chi sinh hoạt đến hôm nay, avg: TB 3 tháng trước, d: "yyyy-MM-dd", today, pend, h: [id khoản treo], hide: 1 nếu ẩn số tiền, t}. */
         fun save(c: Context, json: String) {
             try { JSONObject(json) } catch (e: Exception) { return }
             c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putString("s", json).putLong("seen", System.currentTimeMillis()).apply()
@@ -93,9 +93,10 @@ class HeoWidget : AppWidgetProvider() {
             val today = if (j.optString("d") == day) j.optLong("today") else 0L
             v.setImageViewResource(R.id.w_heo, md.img)
             v.setTextViewText(R.id.w_say, md.say)
-            v.setTextViewText(R.id.w_amt, if (j.has("m")) money(cur) else "–")
+            val hide = j.optInt("hide", 0) == 1 // anh tắt "Hiện số tiền trên widget" trong Cài đặt
+            v.setTextViewText(R.id.w_amt, if (!j.has("m")) "–" else if (hide) "••••••" else money(cur))
             v.setTextViewText(R.id.w_lab, "Chi sinh hoạt tháng ${now.get(Calendar.MONTH) + 1}")
-            v.setTextViewText(R.id.w_sub, if (today > 0) "Hôm nay ${money(today)}" else "Hôm nay chưa chi")
+            v.setTextViewText(R.id.w_sub, if (hide) "Chạm để mở sổ" else if (today > 0) "Hôm nay ${money(today)}" else "Hôm nay chưa chi")
             v.setOnClickPendingIntent(R.id.w_root, open(c, false))
             v.setOnClickPendingIntent(R.id.w_mic, open(c, true))
             return v

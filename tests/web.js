@@ -41,7 +41,11 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await drain(); const n = sheets.GiaoDich.rows.filter(r => r[5] === 'web').length;
   // widget heo đất: web đưa số tóm tắt cho app (hôm nay gồm 2 khoản vừa nói, có khoản chờ)
   await page.waitForTimeout(500); const w = await page.evaluate(() => window.__w);
-  const widget = !!w && w.today >= 60000 && w.cur >= 60000 && w.pend >= 1 && /^\d{4}-\d{2}$/.test(w.m);
+  const widget = !!w && w.today >= 60000 && w.cur >= 60000 && w.pend >= 1 && /^\d{4}-\d{2}$/.test(w.m) && w.hide === 0;
+  await page.click('#setBtn'); await page.waitForSelector('#wcard:not(.hide)'); await page.click('#wshow'); await page.waitForTimeout(600);
+  const wHide = (await page.evaluate(() => window.__w.hide)) === 1;
+  await page.$eval('#wcard', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.screenshot({ path: out + '/sau-cai-dat-widget.png' });
+  await page.click('#wshow'); await page.waitForTimeout(600); await page.click('[data-go=home]'); await page.waitForTimeout(500);
   await page.screenshot({ path: out + '/sau-da-ghi.png' });
   await page.waitForTimeout(6500);
   // treo khoản chờ kèm việc cần nhắc: khay thu thành một dòng, chạm mở lại; bỏ treo thì về như cũ
@@ -103,6 +107,6 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await p2.goto('http://site.test/so-tay/?a=AKfyTEST1234567890abcdef#k=khoasai1234567890');
   await p2.waitForTimeout(800);
   const leaked = await p2.$$eval('button.tx', x => x.length);
-  console.log(JSON.stringify({ widget, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
+  console.log(JSON.stringify({ widget, wHide, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
   await b.close();
 })();

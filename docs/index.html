@@ -320,6 +320,11 @@ nav.tabs .ind{position:absolute;top:0;left:0;height:3px;width:28px;border-radius
    <div class="fld"><label for="cask">Khoản chưa ghi thì nhắc sau bao nhiêu phút</label><input id="cask" inputmode="numeric"></div>
    <button class="btn pri wide" id="savecfg">Lưu</button>
   </div>
+  <div class="card hide" id="wcard">
+   <div class="h2"><span>Widget heo đất</span></div>
+   <p class="s mute" style="margin:-6px 0 8px">Giữ màn hình chính › Widget › Sổ tay để đặt ra ngoài. Ẩn số tiền thì người ngồi cạnh chỉ thấy con heo.</p>
+   <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-weight:600">Hiện số tiền trên widget<input type="checkbox" id="wshow" style="width:22px;height:22px;accent-color:var(--mint,#1A7F5A)"></label>
+  </div>
   <div class="card s mute"><div class="h2" style="color:var(--ink)"><span>Dữ liệu</span></div>Sổ gốc nằm trong Google Sheet của anh. Máy này chỉ giữ một bản sao để mở nhanh. <span id="ver"></span>
    <div class="foot"><button class="btn ghost" id="logout">Đăng xuất máy này</button><button class="btn ghost hide" id="appset">Kết nối lại app Android</button></div></div>
  </section>
@@ -376,7 +381,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='20/12/2026 (widget heo đất)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='23/12/2026 (widget heo đất, ẩn được số tiền)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -406,10 +411,12 @@ let FULL=0;
 function saveCache(){pushWidget();try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),full:FULL,meta:META,rows:ROWS,from:FROM,pend:PEND}))}catch(e){}}
 // widget heo đất ngoài màn hình chính (APK 1.7+): đưa số tóm tắt sang app mỗi khi dữ liệu đổi
 let WT=null;
+const wHide=()=>localStorage.getItem('st.wHide')==='1';
+if(NAT&&NAT.widget){$('wcard').classList.remove('hide');$('wshow').checked=!wHide();$('wshow').onchange=e=>{localStorage.setItem('st.wHide',e.target.checked?'0':'1');pushWidget();snack(e.target.checked?'Widget hiện số tiền':'Widget đã ẩn số tiền')}}
 function pushWidget(){if(!NAT||!NAT.widget||!META)return;clearTimeout(WT);WT=setTimeout(()=>{try{
  const k=CURM(),d=dkey(NOW()),ok=pendOk();
  NAT.widget(JSON.stringify({m:k,cur:Math.round(cum(daily(k),elapsed(k))),avg:Math.round(avgPrev(k,3,lifeSum)),d,
-  today:Math.round(ROWS.filter(r=>r.d===d).reduce((a,b)=>a+Math.abs(b.a),0)),pend:ok.filter(x=>!held(x)).length,h:ok.filter(held).map(x=>x.id),t:Date.now()}))}catch(e){}},400)}
+  today:Math.round(ROWS.filter(r=>r.d===d).reduce((a,b)=>a+Math.abs(b.a),0)),pend:ok.filter(x=>!held(x)).length,h:ok.filter(held).map(x=>x.id),hide:wHide()?1:0,t:Date.now()}))}catch(e){}},400)}
 function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!c.meta)return false;applyMeta(c.meta);ROWS=c.rows||[];FROM=c.from;PEND=c.pend||[];FULL=c.full||0;return true}catch(e){return false}}
 function applyMeta(m){META={cats:m.cats,personal:m.personal,work:m.work,askAfter:m.askAfter};CATS=m.cats;COLOR={};CATS.forEach(([n,col])=>COLOR[n]=col);$('cpers').value=m.personal||'';$('cwork').value=m.work||'';$('cask').value=m.askAfter||30}
 // ---------- thao tác hiện ngay trên máy, gửi máy chủ ở chế độ nền ----------

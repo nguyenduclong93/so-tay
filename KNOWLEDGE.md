@@ -57,7 +57,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 ### Web app
 
 - Mở là hiện ngay từ bộ đệm `localStorage` (`st.cache.v1`), đồng bộ ngầm. Ghi/sửa/xoá hiện ngay trên máy, gửi nền qua hàng đợi `st.out.v1`; id do web tạo (tiền tố `w`). Xoá và resolve giữ 6,5 giây để Hoàn tác.
-- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo). Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
+- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.wHide` (widget ẩn số tiền), `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo). Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
 - Biến `VER` trong `docs/index.html` là nhãn phiên bản hiển thị trong app: **đổi mỗi lần lên bản** để chủ tự kiểm máy đã nhận bản mới.
 - Service worker `docs/sw.js` (tên bộ đệm `sotay-vN`): lưu khung app và font, kiểm bản mới mỗi lần mở; dữ liệu Apps Script không bao giờ lưu đệm. Đổi `sw.js` thì tăng số `N`.
 - Tự đồng bộ khi phát hiện mở lại (focus, đồng hồ hụt) vì APK không báo web khi resume; đang dùng 45 giây/lần, để yên 3 phút thì dừng (tiết kiệm pin). Có bản web mới mà chủ chưa chạm trong 5 giây thì tự nạp lại.
@@ -66,7 +66,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 
 - Gói `vn.sotay.app`, minSdk 26. Địa chỉ web và nơi tự cập nhật lấy từ repo lúc build (`BuildConfig.WEB_URL`, `UPDATE_BASE`, theo `GITHUB_REPOSITORY`; build trên máy thêm `-PstRepo=chu/so-tay`), nên fork tự trỏ về repo của mình. Máy chủ: thiếu Script Property `WEB_URL` thì dùng web của repo gốc. Lọc OTP trên máy, gửi nguyên văn thông báo của các app trong `BANK_APPS` (mặc định VPBank NEO `com.vnpay.vpbankonline`).
 - Khoản sót sau `ASK_AFTER_MIN` phút: thông báo cục bộ với nút "Ghi: <nhóm đoán>", ô Nói/Gõ (RemoteInput), "Không tính". Không nhắc từ 23h đến 7h.
-- Widget `HeoWidget` không tự gọi mạng: web gọi `SoTayNative.widget(json)` trong `saveCache` (giãn 400 ms) với `{m, cur, avg, d, today, pend, h, t}`; `PendingWorker` (15 phút) cập nhật số khoản chờ (trừ id treo `h` web gửi) và vẽ lại. Android 12+ chọn bố cục theo cỡ ô (`widget_heo` rộng, `widget_heo_small` từ 2×2). Nút mic mở `MainActivity` với extra `mic`, trang gọi `window.nativeMic`.
+- Widget `HeoWidget` không tự gọi mạng: web gọi `SoTayNative.widget(json)` trong `saveCache` (giãn 400 ms) với `{m, cur, avg, d, today, pend, h, hide, t}` (`hide` = chủ tắt "Hiện số tiền trên widget" ở Cài đặt, thẻ này chỉ hiện trong APK); `PendingWorker` (15 phút) cập nhật số khoản chờ (trừ id treo `h` web gửi) và vẽ lại. Android 12+ chọn bố cục theo cỡ ô (`widget_heo` rộng, `widget_heo_small` từ 2×2). Nút mic mở `MainActivity` với extra `mic`, trang gọi `window.nativeMic`.
 - Hạn chế đổi APK: cài ngoài cửa hàng hay bị Play Protect chặn. Tính năng mới ưu tiên làm ở web.
 
 ## 3. Giao diện đã chốt
@@ -114,4 +114,4 @@ node tests/speed.js                    # đo tốc độ mở
 
 - Nhập sao kê ngân hàng để đối chiếu khoản sót (tính năng "chia sẻ biến động số dư" của VPBank chỉ là web push, không thay được APK).
 - Đổi icon APK theo logo "Sóng giọng" (cần build APK mới).
-- Widget: chưa có hoạt ảnh (heo chớp mắt bằng `ViewFlipper`), chưa có tuỳ chọn ẩn số tiền khi người khác nhìn màn hình.
+- Widget: chưa có hoạt ảnh (heo chớp mắt bằng `ViewFlipper`).
