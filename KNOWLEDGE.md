@@ -62,7 +62,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 - Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.wHide` (widget ẩn số tiền), `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo), `st.no.v1` (sổ nợ trên máy), `st.notb` (khoản chờ đã ghi nợ, giấu tới khi máy chủ thôi trả về), `st.noSeen` (ngày đã hiện bảng nhắc nợ). Thao tác sổ nợ máy chủ chưa hiểu (`err: act`) thì giữ trong hàng đợi, 10 phút thử lại, không chặn thao tác khác. Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
 - Biến `VER` trong `docs/index.html` là nhãn phiên bản hiển thị trong app: **đổi mỗi lần lên bản** để chủ tự kiểm máy đã nhận bản mới.
 - Service worker `docs/sw.js` (tên bộ đệm `sotay-vN`): lưu khung app và font, kiểm bản mới mỗi lần mở; dữ liệu Apps Script không bao giờ lưu đệm. Đổi `sw.js` thì tăng số `N`.
-- Tự đồng bộ khi phát hiện mở lại (focus, đồng hồ hụt) vì APK không báo web khi resume; đang dùng 45 giây/lần, để yên 3 phút thì dừng (tiết kiệm pin). Có bản web mới mà chủ chưa chạm trong 5 giây thì tự nạp lại.
+- Tự đồng bộ khi phát hiện mở lại (focus, đồng hồ hụt) (APK trước bản có `Fresh` không báo web khi resume); đang dùng 45 giây/lần, để yên 3 phút thì dừng (tiết kiệm pin). Có bản web mới mà chủ chưa chạm trong 5 giây thì tự nạp lại.
 
 ### APK
 
