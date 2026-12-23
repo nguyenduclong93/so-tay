@@ -1108,6 +1108,8 @@ if(loadCache())fromNative();overlay();pump();
 if(!RULES)call('rules').then(j=>{RULES=j.rules;try{localStorage.setItem('st.rules',JSON.stringify(RULES))}catch(e){}}).catch(()=>{});
 const p0=qs.get('p')||hs.get('p');
 renderHome();if(p0)renderPend(p0);
+// khoản mới chỉ báo được khi điện thoại cho Sổ tay hiện thông báo: đang tắt thì nhắc bật, mỗi ngày một lần
+if(NOTIOFF&&localStorage.getItem('st.notiAsk')!==dkey(NOW())){try{localStorage.setItem('st.notiAsk',dkey(NOW()))}catch(e){}snack('Điện thoại đang tắt thông báo của Sổ tay','Bật',()=>NAT.notiSettings(),12000)}
 const d0=qs.get('d');if(d0)setTimeout(()=>window.openDebt(d0),50);else setTimeout(maybeRemind,900);
 sync();
 // Khung app lưu sẵn trên máy (cả trong app Android): mở không phải chờ mạng.
