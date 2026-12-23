@@ -69,6 +69,10 @@ const natApi = {
   // 6) treo khoản tạm
   const x5 = noti(-55800, 'AN TOI', 1000); await push(page); await page.waitForTimeout(150); send(x5); await push(page);
   await page.click('#pin [data-x=hold]'); await page.fill('#ht', 'đòi lại'); await page.click('#hgo'); await drain(page); assert.equal(tb(-55800)[0][7], 'treo');
+  // 6b) ghi nợ từ khoản tạm khi máy chủ vừa nhận: khoản rời khay chờ, không thành khoản chi
+  const x6 = noti(-44700, 'CHO MUON', 500); await push(page); await page.waitForTimeout(150); send(x6); await push(page); await page.evaluate(k => window.openPending('L:' + k), x6.k); await page.waitForTimeout(200);
+  await page.click('#pin [data-x=debt]'); await page.waitForTimeout(400); await page.fill('#sheet input', 'Bạn Giả'); await page.$$eval('#sheet .btn.pri', b => b[b.length - 1].click()); await drain(page);
+  assert.equal(tb(-44700)[0][7], 'sono'); assert.equal(row(-44700).length, 0);
   // 7) điện thoại tắt thông báo của app: nói rõ và có nút bật
   nat.off = true; await push(page); await page.waitForSelector('#pendTop [data-x=noti]'); await page.waitForTimeout(5000); await page.screenshot({ path: `${out}/${SHOT}-tat-thong-bao.png` });
   assert.deepEqual(errs, []); console.log(JSON.stringify({ ok: true, hienKhoanMoi_ms: ms })); await b.close();
