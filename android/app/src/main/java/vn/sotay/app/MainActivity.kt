@@ -33,7 +33,12 @@ import org.json.JSONObject
  * sửa web là app đổi theo, không phải cài lại). Chưa xong thì hiện màn hình cài đặt.
  */
 class MainActivity : Activity() {
-    companion object { val WEB: String = BuildConfig.WEB_URL }
+    companion object {
+        val WEB: String = BuildConfig.WEB_URL
+        @Volatile private var live: MainActivity? = null
+        /** Có khoản mới hoặc khoản vừa xử lý từ thông báo: sổ đang mở thì vẽ lại ngay. */
+        fun fresh() { live?.let { a -> a.runOnUiThread { a.js("window.nativeFresh&&nativeFresh()") } } }
+    }
     private lateinit var box: LinearLayout
     private val green = Color.parseColor("#1A7F5A")
     private var web: WebView? = null
@@ -59,7 +64,8 @@ class MainActivity : Activity() {
         i?.getStringExtra("p")?.let { id -> web?.evaluateJavascript("window.openPending&&openPending(" + JSONObject.quote(id) + ")", null) }
     }
 
-    override fun onResume() { super.onResume(); route() }
+    override fun onResume() { super.onResume(); live = this; route(); fresh() }
+    override fun onPause() { live = null; super.onPause() }
 
     private fun ready() = Store.endpoint(this).isNotEmpty() && Store.webKey(this).isNotEmpty() && listenerOn()
 
@@ -103,6 +109,13 @@ class MainActivity : Activity() {
         @JavascriptInterface fun key(): String = Store.webKey(this@MainActivity)
         @JavascriptInterface fun listen() { runOnUiThread { startListening() } }
         @JavascriptInterface fun openSetup() { runOnUiThread { showSetup = true; route() } }
+        /** Khoản ngân hàng chưa ghi mà máy đã biết, để mở app là thấy ngay (xem Fresh). */
+        @JavascriptInterface fun pend(): String = Fresh.forWeb(this@MainActivity)
+        @JavascriptInterface fun synced(json: String) = Fresh.fromWeb(this@MainActivity, json)
+        @JavascriptInterface fun done(id: String) = Fresh.done(this@MainActivity, id, true)
+        @JavascriptInterface fun notiSettings() { runOnUiThread {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        } }
     }
 
     private fun js(code: String) = web?.evaluateJavascript(code, null)
