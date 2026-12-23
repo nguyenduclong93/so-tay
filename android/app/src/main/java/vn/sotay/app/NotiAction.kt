@@ -22,7 +22,10 @@ class NotiAction : BroadcastReceiver() {
         if (url.isEmpty() || key.isEmpty()) return
         val body = JSONObject().put("key", key).put("id", id)
         var label: String
+        val debt = i.action == ACT_DEBT_PAID || i.action == ACT_DEBT_SNOOZE
         when (i.action) {
+            ACT_DEBT_PAID -> { body.put("act", "debtAct").put("op", "paid"); label = "Đã xong" }
+            ACT_DEBT_SNOOZE -> { body.put("act", "debtAct").put("op", "snooze"); label = "Nhắc lại sau 3 ngày" }
             ACT_OK -> { val g = i.getStringExtra("g") ?: return; body.put("act", "resolve").put("c", g); label = g }
             ACT_SKIP -> { body.put("act", "resolve").put("skip", "x"); label = "Không tính" }
             ACT_REPLY -> {
@@ -33,6 +36,18 @@ class NotiAction : BroadcastReceiver() {
             else -> return
         }
         val nm = c.getSystemService(NotificationManager::class.java)
+        if (debt) {
+            val nid = "no:$id"
+            show(c, nm, nid, "Đang ghi…", money, null)
+            val pr = goAsync()
+            thread {
+                try {
+                    val ok = Net.post(url, body.toString())?.optBoolean("ok") == true
+                    show(c, nm, nid, if (ok) label else "Chưa ghi được, bấm để mở sổ nợ", money, if (ok) 5000L else null, debtId = if (ok) null else id)
+                } finally { pr.finish() }
+            }
+            return
+        }
         show(c, nm, id, "Đang ghi…", "$money · $label", null)
         val pr = goAsync()
         thread {
@@ -53,11 +68,12 @@ class NotiAction : BroadcastReceiver() {
         }
     }
 
-    private fun show(c: Context, nm: NotificationManager, id: String, title: String, text: String, timeout: Long?, open: Boolean = false) {
+    private fun show(c: Context, nm: NotificationManager, id: String, title: String, text: String, timeout: Long?, open: Boolean = false, debtId: String? = null) {
         val b = NotificationCompat.Builder(c, PendingWorker.CH).setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title).setContentText(text).setOnlyAlertOnce(true).setSilent(true).setAutoCancel(true)
         if (timeout != null) b.setTimeoutAfter(timeout)
         if (open) b.setContentIntent(PendingWorker.openIntent(c, id))
+        if (debtId != null) b.setContentIntent(PendingWorker.debtIntent(c, debtId))
         try { nm.notify(id.hashCode(), b.build()) } catch (e: SecurityException) { }
     }
 
@@ -65,6 +81,8 @@ class NotiAction : BroadcastReceiver() {
         const val ACT_OK = "vn.sotay.app.OK"
         const val ACT_SKIP = "vn.sotay.app.SKIP"
         const val ACT_REPLY = "vn.sotay.app.REPLY"
+        const val ACT_DEBT_PAID = "vn.sotay.app.DEBT_PAID"
+        const val ACT_DEBT_SNOOZE = "vn.sotay.app.DEBT_SNOOZE"
         const val KEY_TEXT = "text"
         fun intent(c: Context, action: String, id: String, money: String, g: String? = null, mutable: Boolean = false): PendingIntent {
             val i = Intent(c, NotiAction::class.java).setAction(action).putExtra("id", id).putExtra("money", money)

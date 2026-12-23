@@ -64,6 +64,14 @@ object Store {
         sp(c).edit().putStringSet("nt", s.takeLast(300).toSet()).apply()
     }
 
+    // nhắc nợ: ngày đã nhắc gần nhất của từng khoản, để quá hạn thì 3 ngày mới nhắc lại
+    @Synchronized fun debtNotified(c: Context, id: String): String = JSONObject(sp(c).getString("nn", "{}") ?: "{}").optString(id)
+    @Synchronized fun markDebt(c: Context, id: String, day: String) {
+        val o = JSONObject(sp(c).getString("nn", "{}") ?: "{}"); o.put(id, day)
+        if (o.length() > 200) o.keys().asSequence().toList().take(o.length() - 200).forEach { o.remove(it) }
+        sp(c).edit().putString("nn", o.toString()).apply()
+    }
+
     // Lọc OTP ngay trên máy: tin nào dính các từ này không bao giờ rời điện thoại
     private val OTP = Regex(
         "\\b(otp|smart\\s?otp|passcode|verification)\\b|m[aã]\\s*x[aá]c\\s*(th[uự]c|nh[aậ]n)|m[aậ]t\\s*kh[aẩ]u|kh[oô]ng\\s*(chia\\s*s[eẻ]|cung\\s*c[aấ]p)|ma xac (thuc|nhan)|mat khau",
