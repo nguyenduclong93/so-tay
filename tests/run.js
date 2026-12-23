@@ -287,5 +287,42 @@ assert.equal(sent.length, 0, 'không còn gọi Telegram');
   const r = api({ act: 'resolve', key: K, id: h.id, c: 'Quan hệ & Quà' }); assert(r.ok && r.row.a === -200000, 'khoản treo vẫn ghi được');
   assert(!pid(), 'ghi xong thì hết treo');
   assert.equal(api({ act: 'hold', key: K, id: h.id, n: 'x' }).err, 'done', 'khoản đã ghi không treo lại'); }
+// sổ nợ: tách khỏi chi; ghi nợ từ khoản ngân hàng chờ; nhắc khi đến hạn; nút trên thông báo
+{ const n0 = rows('GiaoDich').length, today = G('dayOf')(new Date());
+  noti({ title: '- 500,000 đ', text: 'Tài khoản: ****42\nSố dư: 300,000 đ\nchuyen tien cho ban vay' });
+  const p = api({ act: 'pending', key: K }).rows.find(r => r.nd.includes('cho ban vay'));
+  const d = { id: 'wno1abc', k: 'cho', t: '=Bạn A', a: 500000, h: '2026-01-05', n: 'mượn tạm', tb: p.id };
+  const r = api({ act: 'debtSave', key: K, d, tb: p.id }); assert(r.ok, JSON.stringify(r));
+  assert.equal(r.row.t, '=Bạn A', 'tên đầu = không thành công thức');
+  assert.equal(rows('GiaoDich').length, n0, 'ghi nợ không thành khoản chi');
+  assert(!api({ act: 'pending', key: K, held: 1 }).rows.some(x => x.id === p.id), 'khoản ngân hàng thôi chờ');
+  assert.equal(api({ act: 'debtSave', key: K, d, tb: p.id }).err, 'done', 'không ghi nợ hai lần từ một khoản');
+  // ngày hạn không bị Sheets đổi kiểu, đọc ra đúng chữ
+  const L = () => api({ act: 'debts', key: K }).rows.find(x => x.id === 'wno1abc');
+  assert.equal(L().h, '2026-01-05'); assert.equal(L().k, 'cho'); assert.equal(L().p, 0);
+  // boot có kèm sổ nợ; APK hỏi khoản chờ kèm khoản nợ có hạn
+  assert(api({ act: 'boot', key: K, from: '2000-01-01', to: '9999-12-31' }).no.rows.some(x => x.id === 'wno1abc'));
+  const due = api({ act: 'pending', key: K, no: 1 }); assert.equal(due.today, today);
+  assert.deepEqual(due.no.find(x => x.id === 'wno1abc'), { id: 'wno1abc', k: 'cho', t: '=Bạn A', a: 500000, h: '2026-01-05', nx: '2026-01-05' });
+  assert.equal(api({ act: 'pending', key: K }).no, undefined, 'web cũ không nhận thêm');
+  // nhắc sau: hoãn 3 ngày
+  const s = api({ act: 'debtAct', key: K, id: 'wno1abc', op: 'snooze' }); assert(s.ok && s.row.r > today);
+  assert.equal(api({ act: 'pending', key: K, no: 1 }).no.find(x => x.id === 'wno1abc').nx, s.row.r);
+  // trả một phần (web gửi nguyên bản ghi), rồi bấm "đã trả" trên thông báo
+  assert(api({ act: 'debtSave', key: K, d: Object.assign({}, L(), { p: 200000, l: today + ' 200000' }) }).ok);
+  assert.equal(api({ act: 'pending', key: K, no: 1 }).no.find(x => x.id === 'wno1abc').a, 300000, 'còn lại 300.000đ');
+  assert(api({ act: 'debtAct', key: K, id: 'wno1abc', op: 'paid' }).ok);
+  assert.equal(L().x, today); assert.equal(L().p, 500000); assert(/200000; .* 300000$/.test(L().l));
+  assert(!api({ act: 'pending', key: K, no: 1 }).no.some(x => x.id === 'wno1abc'), 'trả đủ thì thôi nhắc');
+  // không hạn thì không nhắc; dữ liệu xấu bị chặn
+  assert(api({ act: 'debtSave', key: K, d: { id: 'wno2abc', k: 'no', t: 'Cửa hàng', a: 90000 } }).ok);
+  assert(!api({ act: 'pending', key: K, no: 1 }).no.some(x => x.id === 'wno2abc'));
+  assert.equal(api({ act: 'debtSave', key: K, d: { id: 'x', a: 1 } }).err, 'bad');
+  assert.equal(api({ act: 'debtSave', key: K, d: { id: 'wno3abc', a: 0 } }).err, 'bad');
+  // xoá kèm mở lại khoản ngân hàng (hoàn tác "Ghi nợ")
+  assert(api({ act: 'debtDel', key: K, id: 'wno1abc', untb: p.id }).ok); assert(!L());
+  assert(api({ act: 'pending', key: K }).rows.some(x => x.id === p.id), 'khoản ngân hàng về lại hàng chờ');
+  assert(rows('NhatKy').some(r => r[1] === 'xoa-no'), 'xoá vẫn còn dấu trong nhật ký');
+  api({ act: 'resolve', key: K, id: p.id, skip: 'x' }); }
 console.log('TẤT CẢ ĐỀU QUA: ' + rows('GiaoDich').length + ' giao dịch, ' + rows('ThongBao').length + ' thông báo');
 module.exports = { G, props, post, ctx, sheets };
