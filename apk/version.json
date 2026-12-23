@@ -1,6 +1,6 @@
 {
- "versionCode": 11,
- "versionName": "1.11",
- "sha256": "c288c80d761b32929da0847017aea87203130462b6306330cb93feff6b6d0f2c",
- "notes": "Widget heo đất + APK nhắc nợ (#21)"
+ "versionCode": 13,
+ "versionName": "1.13",
+ "sha256": "41b5bd9fe70294c801fe840233805d134dc4a3d1ef41daf748cad3237a655428",
+ "notes": "Báo ngay khoản chi mới, mở app là thấy liền (#23)"
 }
