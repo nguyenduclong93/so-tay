@@ -101,12 +101,44 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   const undoAdd = cnt() === c0 - 1 && !(await page.$('#todayList .tx.new'));
   await page.click('#typeBtn'); await page.fill('#tt', 'nước 10k'); await page.click('#tgo'); await page.waitForSelector('#todayList .tx.new'); await drain();
   const add2 = cnt() === c0 && sheets.GiaoDich.rows.some(r => String(r[0]).startsWith('w'));
+  // sổ nợ: ghi nợ từ khoản ngân hàng chờ (không thành khoản chi), ghi tay, trả một phần, nhắc khi đến hạn
+  const gd0 = cnt();
+  post({}, { t: 'noti', k: props.APP_KEY, app: 'com.vnpay.vpbankonline', ts: Date.now() - 5 * 60000, title: '- 450,000 đ', text: 'Tài khoản: ****42\nSố dư: 1,000,000 đ\nCHUYEN TIEN CHO BAN VAY' });
+  const vay = G('api')({ act: 'pending', key: props.WEB_KEY }).rows.find(r => r.a === -450000);
+  await page.click('nav [data-v=home]'); await page.evaluate(id => window.openPending(id), vay.id); await page.waitForSelector('#pin [data-x=debt]'); await page.waitForTimeout(400);
+  await page.screenshot({ path: out + '/sau-khay-ghi-no.png' });
+  await page.click('#pin [data-x=debt]'); await page.waitForSelector('#ft'); await page.fill('#ft', 'Bạn A'); await page.click('#fh [data-h="14"]'); await page.waitForTimeout(350);
+  await page.screenshot({ path: out + '/sau-ghi-no-tu-khay.png' });
+  await page.click('#fgo'); await page.waitForTimeout(300); await drain();
+  const so = () => (sheets.SoNo ? sheets.SoNo.rows.slice(1) : []);
+  const fromPend = so().filter(r => r[2] === 'Bạn A' && +r[3] === 450000 && r[10] === vay.id).length === 1 && cnt() === gd0 && sheets.ThongBao.rows.find(r => r[0] === vay.id)[7] === 'sono' && !(await page.$$eval('#pin .pinc', x => x.some(e => e.dataset.pid === undefined)));
+  await page.waitForTimeout(4500);
+  await page.click('#noBtn'); await page.waitForSelector('#noBody .tx'); await page.click('#noAdd'); await page.waitForSelector('#fk');
+  await page.click('#fk [data-k=no]'); await page.fill('#ft', 'Cửa hàng xe'); await page.fill('#fa', '1tr2'); await page.fill('#fn', 'sửa xe ghi nợ'); await page.waitForTimeout(350);
+  await page.screenshot({ path: out + '/sau-ghi-no-tay.png' });
+  await page.click('#fgo'); await page.waitForTimeout(300); await drain(); await page.waitForTimeout(4500);
+  await page.screenshot({ path: out + '/sau-so-no.png' });
+  await page.click('#noBody [data-d]'); await page.waitForSelector('#sheet [data-a=part]'); await page.waitForTimeout(350);
+  await page.screenshot({ path: out + '/sau-no-chi-tiet.png' });
+  const first = await page.$eval('#sheet h3', e => e.textContent);
+  await page.click('#sheet [data-a=part]'); await page.fill('#pa', '200k'); await page.click('#pgo2'); await page.waitForTimeout(300); await drain();
+  const part = so().some(r => r[2] === first && +r[4] === 200000);
+  // khoản đến hạn: mở app là hiện bảng nhắc (một lần mỗi ngày)
+  const yest = new Date(Date.now() - 864e5 + 7 * 36e5).toISOString().slice(0, 10);
+  G('api')({ act: 'debtSave', key: props.WEB_KEY, d: { id: 'wduetest1', k: 'cho', t: 'Anh Nam', a: 3000000, h: yest, n: 'mượn mua điện thoại' } });
+  await page.evaluate(() => localStorage.removeItem('st.noSeen')); await page.reload(); await page.waitForSelector('#sheet.on [data-a=open]', { timeout: 15000 }); await page.waitForTimeout(400);
+  await page.screenshot({ path: out + '/sau-popup-den-han.png' });
+  await page.click('#sheet [data-a=later]'); await page.waitForTimeout(400);
+  await page.$eval('#noCard', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
+  await page.screenshot({ path: out + '/sau-the-so-no.png' });
+  await page.reload(); await page.waitForTimeout(1500); const once = !(await page.$('#sheet.on'));
+  const debtOk = { fromPend, part, once, rows: so().length };
   // khoá sai bị chặn
   const p2 = await b.newPage();   await p2.route('https://script.google.com/**', async r => { const res = G('doPost')({ parameter: {}, postData: { contents: r.request().postData() } }); await r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: res.text }); });
   await p2.route('http://site.test/**', r => r.fulfill({ body: fs.readFileSync(path.join(__dirname, '../docs/index.html')), contentType: 'text/html' }));
   await p2.goto('http://site.test/so-tay/?a=AKfyTEST1234567890abcdef#k=khoasai1234567890');
   await p2.waitForTimeout(800);
   const leaked = await p2.$$eval('button.tx', x => x.length);
-  console.log(JSON.stringify({ widget, wHide, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
+  console.log(JSON.stringify({ debtOk, widget, wHide, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
   await b.close();
 })();

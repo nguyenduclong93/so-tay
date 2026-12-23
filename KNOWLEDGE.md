@@ -6,13 +6,14 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 
 ## 1. Sản phẩm
 
-- Một app duy nhất để ghi **chi tiêu** bằng giọng nói hoặc gõ, xem báo cáo. **Chỉ quản lý chi**: không thu, không vay/nợ. Thông báo tiền vào bị bỏ (trạng thái `tienvao`).
+- Một app duy nhất để ghi **chi tiêu** bằng giọng nói hoặc gõ, xem báo cáo. **Chỉ quản lý chi**: không thu. Thông báo tiền vào bị bỏ (trạng thái `tienvao`). Nợ nằm ở **Sổ nợ** tách riêng (20/12/2026), không bao giờ vào báo cáo chi.
 - Thiết kế tối giản: ít nhóm, ít trường, không bắt ghi chú.
 - **9 nhóm chi** (thứ tự và màu ở `CATS` trong `core/parser.js`): Ăn uống; Di chuyển; Gia đình (vợ, con, bố mẹ); Quan hệ & Quà; Mua sắm (gồm thời trang); Sức khỏe & Cá nhân; Giải trí & Du lịch; Hoá đơn & Công việc (cước, phần mềm, học, sách, phí phạt); Others.
 - **Others** là nhóm chủ dùng có chủ đích. Giữ nguyên tên, không gộp, không đề xuất xử lý, không hỏi về nó.
 - Không đoán được nhóm thì **để trống và hỏi chủ chọn**, không tự xếp vào Others.
 - Thông báo ngân hàng là **lưới an toàn, không tự ghi**: khoản chưa được nhập tay thì app hỏi lại (thông báo không cho biết mua gì).
 - **Treo khoản chờ** (19/12/2026): khoản chủ chưa muốn ghi thì bấm Treo, kèm một việc cần nhắc (vd đòi lại tiền). Khoản vẫn ở khay chờ, xếp sau khoản chưa xử lý, không đếm vào số đỏ; chỉ còn khoản treo thì khay thu thành một dòng nhắc, chạm để mở. Vẫn ghi nhóm hoặc Không tính được bất cứ lúc nào; nhập tay trùng số tiền thì tự khớp như khoản chờ thường. APK không nhắc khoản treo.
+- **Sổ nợ** (20/12/2026): hai chiều, "Người ta nợ anh" (`cho`) và "Anh nợ người ta" (`no`); tên, số tiền, hạn (không bắt buộc), ghi chú; trả từng phần, app tự tính phần còn lại. Mở từ nút sổ cạnh bánh răng hoặc thẻ Sổ nợ ở Hôm nay. Khay khoản chờ có nút **Ghi nợ**: khoản chuyển đi thành khoản cho vay mới hoặc trả bớt một khoản anh đang nợ, không thành khoản chi. **Nhắc**: chỉ khoản có hạn; nhắc từ 9h ngày đến hạn, quá hạn thì cứ 3 ngày nhắc lại tới khi xong; "Nhắc sau 3 ngày" hoãn. Không hạn thì không nhắc. App chỉ nhắc chủ, **không tự nhắn cho người nợ**. Mở app mà có khoản đến hạn thì hiện bảng nhắc một lần mỗi ngày; APK hiện thông báo kể cả khi không mở app, có nút Đã trả đủ / Nhắc sau 3 ngày.
 - Không gọi AI trong vòng dùng hằng ngày. Bóc tách và phân loại bằng luật (`core/parser.js`), học thêm từ cách chủ sửa (tab `Hoc`, `Luat`).
 - **Widget heo đất** (20/12/2026, APK 1.7+): ô ngoài màn hình chính, heo đất đổi mặt + câu nói ngắn, số chi sinh hoạt tháng (cùng cách tính thẻ chính: không Gia đình, Others), tổng hôm nay, nút mic mở app nghe luôn. Chủ chỉ muốn nhân vật trên màn hình chính, **không** làm nhân vật nổi đè app khác. Mặt heo theo thứ tự: 23h–6h ngủ; web không đưa số quá 3 ngày ngủ; có khoản chờ (không tính khoản treo) thì hỏi; còn lại so dự phóng tháng với TB 3 tháng: <0,9 vui, ≤1,1 bình thường, ≤1,25 lo, hơn nữa hoảng. Chưa đủ 3 ngày hoặc chưa có TB thì bình thường.
 - Telegram bot đã **bỏ** (11/12/2026). Mọi tham chiếu Telegram còn sót là lỗi thời.
@@ -46,18 +47,19 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 
 ### Máy chủ (Apps Script)
 
-- API là một cổng `doPost` với `act`: `boot` (meta + list + pending trong một lượt), `meta`, `list`, `parse`, `add`, `update`, `delete`, `restore`, `rules`, `pending` (`held: 1` thì kèm khoản treo, chỉ web gửi), `resolve`, `hold` (treo kèm `n`, `off` để bỏ treo), `config`, cùng `t: 'noti'` cho APK.
+- API là một cổng `doPost` với `act`: `boot` (meta + list + pending trong một lượt), `meta`, `list`, `parse`, `add`, `update`, `delete`, `restore`, `rules`, `pending` (`held: 1` thì kèm khoản treo, chỉ web gửi), `resolve`, `hold` (treo kèm `n`, `off` để bỏ treo), `config`, sổ nợ (`apps-script/Debt.gs`): `debts`, `debtSave` (ghi đè nguyên bản ghi; `tb` = ghi nợ từ khoản chờ, `untb` = mở lại khoản chờ khi hoàn tác), `debtDel`, `debtAct` (nút trên thông báo APK: `paid`, `snooze`); `boot` kèm `no`, `pending` có `no: 1` thì kèm khoản nợ có hạn và `today` (APK tự tính lúc nhắc), cùng `t: 'noti'` cho APK.
 - `doGet` là trang Cài đặt: nút "Tạo khoá kết nối" sinh QR `sotay://connect?c=...` (địa chỉ máy chủ + `APP_KEY` + `WEB_KEY`) cho APK và link `...?a=<id>#k=<WEB_KEY>` cho máy tính. Trang tự khoá sau khi chủ nhận (`OWNER_SET`).
 - Script Properties (chỉ tên, giá trị không bao giờ vào repo): `APP_KEY`, `WEB_KEY`, `OWNER_SET`, `BANK_APPS`, `ASK_AFTER_MIN`, `PERSONAL_ACCT`, `WORK_ACCT`, `WEB_URL`, `FB_URL`, `FB_KEY`, cờ chạy một lần `MIG_SPEND`, `FIX_DAY`.
 - Chỉ tính thông báo của tài khoản cá nhân (`PERSONAL_ACCT`, khớp theo 2 số cuối vì VPBank chỉ hiện 2 số). Thông báo tài khoản công việc (`WORK_ACCT`) không vào sổ; tuỳ chọn chuyển tiếp sang máy chủ khác khi có `FB_URL` + `FB_KEY` (xem README).
 - `setupApp` chạy `migrateSpend` một lần (cờ `MIG_SPEND`): gộp nhóm cũ sang 9 nhóm qua `ViCore.remap`, dòng thu/vay dời sang tab `LuuTru`.
 - Khoản xoá chuyển sang tab `Xoa` để khôi phục được.
-- Trạng thái thông báo (`ThongBao.trangthai`): `moi`, `dahoi`, `khongdoc` (đang chờ), `treo` (chờ, có việc nhắc ở cột `nhac`; Sheet cũ được thêm tiêu đề cột khi treo lần đầu), `khop`, `boqua`, `khongtinh`, `tienvao`, `congviec`.
+- Trạng thái thông báo (`ThongBao.trangthai`): `moi`, `dahoi`, `khongdoc` (đang chờ), `treo` (chờ, có việc nhắc ở cột `nhac`; Sheet cũ được thêm tiêu đề cột khi treo lần đầu), `khop`, `boqua`, `khongtinh`, `tienvao`, `congviec`, `sono` (đã ghi vào Sổ nợ, `giaodich` = id khoản nợ).
+- Tab `SoNo`: `id, chieu, ten, sotien, datra, han, ghichu, taoluc, xong, nhac, thongbao, lichsu`. Cột ngày (`han`, `xong`, `nhac`) định dạng chữ trước khi ghi (bẫy 1). Xoá khoản nợ để lại bản ghi trong `NhatKy` (`xoa-no`).
 
 ### Web app
 
 - Mở là hiện ngay từ bộ đệm `localStorage` (`st.cache.v1`), đồng bộ ngầm. Ghi/sửa/xoá hiện ngay trên máy, gửi nền qua hàng đợi `st.out.v1`; id do web tạo (tiền tố `w`). Xoá và resolve giữ 6,5 giây để Hoàn tác.
-- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.wHide` (widget ẩn số tiền), `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo). Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
+- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.wHide` (widget ẩn số tiền), `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo), `st.no.v1` (sổ nợ trên máy), `st.notb` (khoản chờ đã ghi nợ, giấu tới khi máy chủ thôi trả về), `st.noSeen` (ngày đã hiện bảng nhắc nợ). Thao tác sổ nợ máy chủ chưa hiểu (`err: act`) thì giữ trong hàng đợi, 10 phút thử lại, không chặn thao tác khác. Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
 - Biến `VER` trong `docs/index.html` là nhãn phiên bản hiển thị trong app: **đổi mỗi lần lên bản** để chủ tự kiểm máy đã nhận bản mới.
 - Service worker `docs/sw.js` (tên bộ đệm `sotay-vN`): lưu khung app và font, kiểm bản mới mỗi lần mở; dữ liệu Apps Script không bao giờ lưu đệm. Đổi `sw.js` thì tăng số `N`.
 - Tự đồng bộ khi phát hiện mở lại (focus, đồng hồ hụt) vì APK không báo web khi resume; đang dùng 45 giây/lần, để yên 3 phút thì dừng (tiết kiệm pin). Có bản web mới mà chủ chưa chạm trong 5 giây thì tự nạp lại.
@@ -65,6 +67,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 ### APK
 
 - Gói `vn.sotay.app`, minSdk 26. Địa chỉ web và nơi tự cập nhật lấy từ repo lúc build (`BuildConfig.WEB_URL`, `UPDATE_BASE`, theo `GITHUB_REPOSITORY`; build trên máy thêm `-PstRepo=chu/so-tay`), nên fork tự trỏ về repo của mình. Máy chủ: thiếu Script Property `WEB_URL` thì dùng web của repo gốc. Lọc OTP trên máy, gửi nguyên văn thông báo của các app trong `BANK_APPS` (mặc định VPBank NEO `com.vnpay.vpbankonline`).
+- Nhắc nợ (đang chờ ra APK cùng widget): `PendingWorker` (15 phút/lần) hỏi `pending` kèm `no: 1`; khoản có ngày nhắc `nx` ≤ hôm nay, từ 9h, lần nhắc trước cách ≥ 3 ngày (lưu trong `Store`) thì hiện thông báo kênh `no1`; chạm mở `?d=<id>` / `openDebt(id)`.
 - Khoản sót sau `ASK_AFTER_MIN` phút: thông báo cục bộ với nút "Ghi: <nhóm đoán>", ô Nói/Gõ (RemoteInput), "Không tính". Không nhắc từ 23h đến 7h.
 - Widget `HeoWidget` không tự gọi mạng: web gọi `SoTayNative.widget(json)` trong `saveCache` (giãn 400 ms) với `{m, cur, avg, d, today, pend, h, hide, t}` (`hide` = chủ tắt "Hiện số tiền trên widget" ở Cài đặt, thẻ này chỉ hiện trong APK); `PendingWorker` (15 phút) cập nhật số khoản chờ (trừ id treo `h` web gửi) và vẽ lại. Android 12+ chọn bố cục theo cỡ ô (`widget_heo` rộng, `widget_heo_small` từ 2×2). Nút mic mở `MainActivity` với extra `mic`, trang gọi `window.nativeMic`.
 - Hạn chế đổi APK: cài ngoài cửa hàng hay bị Play Protect chặn. Tính năng mới ưu tiên làm ở web.

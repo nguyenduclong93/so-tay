@@ -21,9 +21,10 @@ function api(b) {
     // một lượt cho lần mở app: meta + list + pending (Apps Script khởi động nguội chậm, gọi gộp nhanh hơn 3 lượt)
     if (act === 'boot') {
       const sub = a => api(Object.assign({}, b, { act: a }));
-      const m = sub('meta'), l = sub('list'), p = sub('pending');
-      return { ok: m.ok && l.ok && p.ok, meta: m, list: l, pending: p };
+      const m = sub('meta'), l = sub('list'), p = sub('pending'), no = sub('debts');
+      return { ok: m.ok && l.ok && p.ok, meta: m, list: l, pending: p, no: no.ok ? no : null };
     }
+    const dr = debtApi(act, b); if (dr) return dr;
     if (act === 'meta') return { ok: true, cats: ViCore.CATS, personal: prop('PERSONAL_ACCT'), work: prop('WORK_ACCT'), askAfter: prop('ASK_AFTER_MIN') };
     if (act === 'list') {
       const from = String(b.from || '0000'), to = String(b.to || '9999');
@@ -86,7 +87,7 @@ function api(b) {
       // g = nhóm đoán từ nội dung chuyển khoản, để nút "Ghi <nhóm>" trên thông báo
       // khoản anh treo lại (kèm việc cần nhắc) chỉ trả cho web (held), APK không nhắc lại
       const open = b.held ? /^(moi|dahoi|khongdoc|treo)$/ : /^(moi|dahoi|khongdoc)$/;
-      return { ok: true, rows: readAll(SH.TB).filter(t => open.test(t.trangthai)).map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); const o = { id: t.id, luc: stamp(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; if (t.trangthai === 'treo') o.nh = String(t.nhac || ''); return o; }), askAfter: +prop('ASK_AFTER_MIN') || 30 };
+      return { ok: true, rows: readAll(SH.TB).filter(t => open.test(t.trangthai)).map(t => { const nd = (parseBank(t.tieude, t.noidung) || {}).nd || String(t.noidung).slice(0, 120); const o = { id: t.id, luc: stamp(t.luc), a: +t.sotien || 0, st: t.trangthai, nd, g: ViCore.classify(nd, L) }; if (t.trangthai === 'treo') o.nh = String(t.nhac || ''); return o; }), askAfter: +prop('ASK_AFTER_MIN') || 30, no: b.no ? dueDebts() : undefined, today: dayOf(new Date()) };
     }
     // treo khoản lại, chưa ghi, kèm một việc cần nhắc; off = bỏ treo
     if (act === 'hold') return withLock(() => {

@@ -57,6 +57,7 @@ class MainActivity : Activity() {
         }
         if (i?.getBooleanExtra("update", false) == true) checkUpdate(true)
         i?.getStringExtra("p")?.let { id -> web?.evaluateJavascript("window.openPending&&openPending(" + JSONObject.quote(id) + ")", null) }
+        i?.getStringExtra("d")?.let { id -> web?.evaluateJavascript("window.openDebt&&openDebt(" + JSONObject.quote(id) + ")", null) }
         // nút mic trên widget: trang đã mở thì nghe luôn, chưa mở thì chờ trang nạp xong (onPageFinished)
         if (i?.getBooleanExtra("mic", false) == true && web != null) { i.removeExtra("mic"); js("window.nativeMic&&nativeMic()") }
     }
@@ -88,11 +89,12 @@ class MainActivity : Activity() {
             override fun onPageFinished(v: WebView, url: String) {
                 v.requestFocus()
                 if (intent?.getBooleanExtra("mic", false) == true) { intent.removeExtra("mic"); v.evaluateJavascript("window.nativeMic&&nativeMic()", null); return }
-                if (intent?.getStringExtra("p") == null) v.postDelayed({ getSystemService(InputMethodManager::class.java).showSoftInput(v, 0) }, 300)
+                if (intent?.getStringExtra("p") == null && intent?.getStringExtra("d") == null) v.postDelayed({ getSystemService(InputMethodManager::class.java).showSoftInput(v, 0) }, 300)
             }
         }
         val p = intent?.getStringExtra("p")
-        w.loadUrl(WEB + (if (p != null) "?p=" + Uri.encode(p) else ""))
+        val dId = intent?.getStringExtra("d")
+        w.loadUrl(WEB + (if (p != null) "?p=" + Uri.encode(p) else if (dId != null) "?d=" + Uri.encode(dId) else ""))
         web = w
         setContentView(w)
     }
