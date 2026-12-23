@@ -58,7 +58,7 @@ object Fresh {
         if (l.any { it.optString("k") == k }) return
         put(c, "new", (l + JSONObject().put("k", k).put("nid", nid).put("luc", luc).put("a", p.amt).put("nd", p.nd)
             .put("at", now).put("sent", 0L).put("ok", ok == true)).takeLast(100))
-        if (ok == true) { show(c, L + k, k, p.amt, luc, p.nd, ""); MainActivity.fresh() }
+        if (ok == true) { show(c, L + k, k, p.amt, luc, p.nd, ""); widget(c); MainActivity.fresh() }
     }
 
     @Synchronized fun markSent(c: Context, nid: String) {
@@ -71,7 +71,7 @@ object Fresh {
         val url = Store.endpoint(c); val key = Store.webKey(c)
         if (url.isEmpty() || key.isEmpty()) return null
         val t0 = System.currentTimeMillis()
-        val j = Net.post(url, JSONObject().put("act", "pending").put("key", key).toString()) ?: return null
+        val j = Net.post(url, JSONObject().put("act", "pending").put("key", key).put("no", 1).toString()) ?: return null
         if (j.optBoolean("ok")) j.optJSONArray("rows")?.let { reconcile(c, it, t0) }
         return j
     }
@@ -96,6 +96,7 @@ object Fresh {
         // khoản đã ghi ở chỗ khác (nói trong app, sửa trên máy tính): dọn thông báo
         val left = byKey.keys + keep.map { it.optString("k") }
         active.forEach { (k, id) -> if (k !in left) nm.cancel(id) }
+        widget(c)
     }
 
     /** Khoản đã xử lý xong (ghi, không tính, treo), từ thông báo hoặc từ web. */
@@ -106,6 +107,7 @@ object Fresh {
         if (k != null) put(c, "new", list(arr(c, "new")).filter { it.optString("k") != k })
         sp(c).edit().putLong("t", System.currentTimeMillis()).apply()
         if (clear && k != null) c.getSystemService(NotificationManager::class.java).cancel(nid(k))
+        widget(c)
     }
 
     /** Web hỏi lúc mở app: khoản chờ đã biết + khoản vừa có mà máy chủ chưa kịp nhận. */
@@ -127,6 +129,13 @@ object Fresh {
         SendWorker.flush(c)
         val rows = fetch(c)?.optJSONArray("rows") ?: return null
         return list(rows).firstOrNull { keyOf(it) == k }?.optString("id")
+    }
+
+    /** Heo đất ngoài màn hình chính đếm đúng số khoản chờ, kể cả khoản vừa có. */
+    private fun widget(c: Context) {
+        HeoWidget.setPending(c, list(arr(c, "rows")).filter { it.optLong("a") != 0L && it.optString("st") != "khongdoc" && it.optString("st") != "treo" }.map { it.optString("id") } +
+            list(arr(c, "new")).filter { it.optBoolean("ok") }.map { L + it.optString("k") })
+        HeoWidget.refresh(c)
     }
 
     fun show(c: Context, id: String, k: String, amt: Long, luc: String, nd: String, g: String, again: Boolean = false) {

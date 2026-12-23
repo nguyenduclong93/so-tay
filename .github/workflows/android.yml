@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['android/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
       notes:
@@ -24,6 +26,7 @@ jobs:
         id: ks
         env: { KS_B64: '${{ secrets.ST_KEYSTORE_B64 }}' }
         run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then echo "PR: chỉ kiểm biên dịch"; echo "ok=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ -z "$KS_B64" ]; then echo "Chưa có secret ST_KEYSTORE_B64: chỉ kiểm biên dịch, không phát hành"; echo "ok=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sotay.jks"
           echo "ok=1" >> "$GITHUB_OUTPUT"

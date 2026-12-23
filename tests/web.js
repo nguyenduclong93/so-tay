@@ -27,7 +27,7 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   // một khoản ngân hàng chưa nhập, 40 phút trước
   post({}, { t: 'noti', k: props.APP_KEY, app: 'com.vnpay.vpbankonline', ts: Date.now() - 40 * 60000, title: 'VPBank', text: 'TK 123456789 -64,000 VND. ND: THANH TOAN QR PHUC LONG' });
   // chế độ app Android: cầu nối giả lập
-  await page.addInitScript(k => { window.SoTayNative = { api: () => 'AKfyTEST1234567890abcdef', key: () => k, listen: () => setTimeout(() => window.onNativeSpeech('bún chả 55k và trà đá 5k', false), 300) }; }, props.WEB_KEY);
+  await page.addInitScript(k => { window.SoTayNative = { api: () => 'AKfyTEST1234567890abcdef', key: () => k, listen: () => setTimeout(() => window.onNativeSpeech('bún chả 55k và trà đá 5k', false), 300), widget: j => { window.__w = JSON.parse(j); } }; }, props.WEB_KEY);
   await page.goto('http://site.test/so-tay/');
   await page.waitForSelector('#hero .big'); await page.waitForSelector('#pin .pinc');
   if (await page.$('#splash:not(.hide)')) { await page.screenshot({ path: out + '/sau-man-cho.png' }); await page.waitForSelector('#splash', { state: 'hidden' }); }
@@ -39,6 +39,13 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   const drain = () => page.waitForFunction(() => (localStorage.getItem('st.out.v1') || '[]') === '[]', null, { timeout: 30000 });
   const t0 = Date.now(); await page.click('#lsave'); await page.waitForSelector('#todayList .tx.new'); const instantMs = Date.now() - t0; await page.waitForTimeout(400);
   await drain(); const n = sheets.GiaoDich.rows.filter(r => r[5] === 'web').length;
+  // widget heo đất: web đưa số tóm tắt cho app (hôm nay gồm 2 khoản vừa nói, có khoản chờ)
+  await page.waitForTimeout(500); const w = await page.evaluate(() => window.__w);
+  const widget = !!w && w.today >= 60000 && w.cur >= 60000 && w.pend >= 1 && /^\d{4}-\d{2}$/.test(w.m) && w.hide === 0;
+  await page.click('#setBtn'); await page.waitForSelector('#wcard:not(.hide)'); await page.click('#wshow'); await page.waitForTimeout(600);
+  const wHide = (await page.evaluate(() => window.__w.hide)) === 1;
+  await page.$eval('#wcard', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.screenshot({ path: out + '/sau-cai-dat-widget.png' });
+  await page.click('#wshow'); await page.waitForTimeout(600); await page.click('[data-go=home]'); await page.waitForTimeout(500);
   await page.screenshot({ path: out + '/sau-da-ghi.png' });
   await page.waitForTimeout(6500);
   // treo khoản chờ kèm việc cần nhắc: khay thu thành một dòng, chạm mở lại; bỏ treo thì về như cũ
@@ -132,6 +139,6 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await p2.goto('http://site.test/so-tay/?a=AKfyTEST1234567890abcdef#k=khoasai1234567890');
   await p2.waitForTimeout(800);
   const leaked = await p2.$$eval('button.tx', x => x.length);
-  console.log(JSON.stringify({ debtOk, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
+  console.log(JSON.stringify({ debtOk, widget, wHide, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
   await b.close();
 })();

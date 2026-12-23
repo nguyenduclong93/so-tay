@@ -15,6 +15,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 - **Treo khoản chờ** (19/12/2026): khoản chủ chưa muốn ghi thì bấm Treo, kèm một việc cần nhắc (vd đòi lại tiền). Khoản vẫn ở khay chờ, xếp sau khoản chưa xử lý, không đếm vào số đỏ; chỉ còn khoản treo thì khay thu thành một dòng nhắc, chạm để mở. Vẫn ghi nhóm hoặc Không tính được bất cứ lúc nào; nhập tay trùng số tiền thì tự khớp như khoản chờ thường. APK không nhắc khoản treo.
 - **Sổ nợ** (20/12/2026): hai chiều, "Người ta nợ anh" (`cho`) và "Anh nợ người ta" (`no`); tên, số tiền, hạn (không bắt buộc), ghi chú; trả từng phần, app tự tính phần còn lại. Mở từ nút sổ cạnh bánh răng hoặc thẻ Sổ nợ ở Hôm nay. Khay khoản chờ có nút **Ghi nợ**: khoản chuyển đi thành khoản cho vay mới hoặc trả bớt một khoản anh đang nợ, không thành khoản chi. **Nhắc**: chỉ khoản có hạn; nhắc từ 9h ngày đến hạn, quá hạn thì cứ 3 ngày nhắc lại tới khi xong; "Nhắc sau 3 ngày" hoãn. Không hạn thì không nhắc. App chỉ nhắc chủ, **không tự nhắn cho người nợ**. Mở app mà có khoản đến hạn thì hiện bảng nhắc một lần mỗi ngày; APK hiện thông báo kể cả khi không mở app, có nút Đã trả đủ / Nhắc sau 3 ngày.
 - Không gọi AI trong vòng dùng hằng ngày. Bóc tách và phân loại bằng luật (`core/parser.js`), học thêm từ cách chủ sửa (tab `Hoc`, `Luat`).
+- **Widget heo đất** (20/12/2026, APK 1.7+): ô ngoài màn hình chính, heo đất đổi mặt + câu nói ngắn, số chi sinh hoạt tháng (cùng cách tính thẻ chính: không Gia đình, Others), tổng hôm nay, nút mic mở app nghe luôn. Chủ chỉ muốn nhân vật trên màn hình chính, **không** làm nhân vật nổi đè app khác. Mặt heo theo thứ tự: 23h–6h ngủ; web không đưa số quá 3 ngày ngủ; có khoản chờ (không tính khoản treo) thì hỏi; còn lại so dự phóng tháng với TB 3 tháng: <0,9 vui, ≤1,1 bình thường, ≤1,25 lo, hơn nữa hoảng. Chưa đủ 3 ngày hoặc chưa có TB thì bình thường.
 - Telegram bot đã **bỏ** (11/12/2026). Mọi tham chiếu Telegram còn sót là lỗi thời.
 
 ## 2. Kiến trúc
@@ -39,7 +40,8 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 | `apps-script/` | `Main.gs` (Sheet, tiện ích, cài đặt, migrate), `Bank.gs` (đọc thông báo ngân hàng), `Api.gs` (các `act`) |
 | `scripts/build-gs.sh` | Gộp `core/parser.js` + `apps-script/*.gs` thành `dist/Code.gs`, đồng thời chép `core/parser.js` sang `docs/parser.js`. **Sửa parser thì chạy lại script này**, đừng sửa tay `docs/parser.js` hay `dist/Code.gs` |
 | `docs/` | Web app trên GitHub Pages: `index.html` (toàn bộ giao diện), `sw.js` (service worker), `parser.js` (bản chép) |
-| `android/` | APK Kotlin: `BankListener` (đọc noti), `SendWorker` (gửi nền), `PendingWorker` (nhắc khoản sót), `NotiAction` (nút trên thông báo), `Updater` (tự cập nhật từ `apk/`), `MainActivity` (WebView) |
+| `android/` | APK Kotlin: `BankListener` (đọc noti), `SendWorker` (gửi nền), `Fresh` (báo khoản mới ngay, giữ khoản tạm), `BankText` (đọc số tiền trên máy), `PendingWorker` (nhắc khoản sót), `NotiAction` (nút trên thông báo), `Updater` (tự cập nhật từ `apk/`), `MainActivity` (WebView) |
+| `scripts/mascot.py` | Vẽ heo đất của widget: sinh `android/.../drawable/heo_*.xml` (đừng sửa tay) và SVG xem trước |
 | `apk/` | APK đã ký + `version.json` (do GitHub Actions ghi, đừng sửa tay) |
 | `tests/` | `run.js` (máy chủ với Google giả lập), `web.js` (Playwright, chụp ảnh), `speed.js` (đo tốc độ mở) |
 
@@ -57,7 +59,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 ### Web app
 
 - Mở là hiện ngay từ bộ đệm `localStorage` (`st.cache.v1`), đồng bộ ngầm. Ghi/sửa/xoá hiện ngay trên máy, gửi nền qua hàng đợi `st.out.v1`; id do web tạo (tiền tố `w`). Xoá và resolve giữ 6,5 giây để Hoàn tác.
-- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo), `st.no.v1` (sổ nợ trên máy), `st.notb` (khoản chờ đã ghi nợ, giấu tới khi máy chủ thôi trả về), `st.noSeen` (ngày đã hiện bảng nhắc nợ). Thao tác sổ nợ máy chủ chưa hiểu (`err: act`) thì giữ trong hàng đợi, 10 phút thử lại, không chặn thao tác khác. Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
+- Khoá `localStorage` đang dùng: `st.a`, `st.k`, `st.cache.v1`, `st.out.v1`, `st.rules`, `st.dnLv`, `st.showO`, `st.noboot`, `st.wHide` (widget ẩn số tiền), `st.hold` (khoản treo lưu cả trên máy, để máy chủ chưa lên bản vẫn giữ được; `null` = vừa bỏ treo), `st.no.v1` (sổ nợ trên máy), `st.notb` (khoản chờ đã ghi nợ, giấu tới khi máy chủ thôi trả về), `st.noSeen` (ngày đã hiện bảng nhắc nợ). Thao tác sổ nợ máy chủ chưa hiểu (`err: act`) thì giữ trong hàng đợi, 10 phút thử lại, không chặn thao tác khác. Đổi cấu trúc phải giữ tương thích hoặc có bước chuyển.
 - Biến `VER` trong `docs/index.html` là nhãn phiên bản hiển thị trong app: **đổi mỗi lần lên bản** để chủ tự kiểm máy đã nhận bản mới.
 - Service worker `docs/sw.js` (tên bộ đệm `sotay-vN`): lưu khung app và font, kiểm bản mới mỗi lần mở; dữ liệu Apps Script không bao giờ lưu đệm. Đổi `sw.js` thì tăng số `N`.
 - Tự đồng bộ khi phát hiện mở lại (focus, đồng hồ hụt) vì APK không báo web khi resume; đang dùng 45 giây/lần, để yên 3 phút thì dừng (tiết kiệm pin). Có bản web mới mà chủ chưa chạm trong 5 giây thì tự nạp lại.
@@ -66,7 +68,10 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 
 - Gói `vn.sotay.app`, minSdk 26. Địa chỉ web và nơi tự cập nhật lấy từ repo lúc build (`BuildConfig.WEB_URL`, `UPDATE_BASE`, theo `GITHUB_REPOSITORY`; build trên máy thêm `-PstRepo=chu/so-tay`), nên fork tự trỏ về repo của mình. Máy chủ: thiếu Script Property `WEB_URL` thì dùng web của repo gốc. Lọc OTP trên máy, gửi nguyên văn thông báo của các app trong `BANK_APPS` (mặc định VPBank NEO `com.vnpay.vpbankonline`).
 - Nhắc nợ (đang chờ ra APK cùng widget): `PendingWorker` (15 phút/lần) hỏi `pending` kèm `no: 1`; khoản có ngày nhắc `nx` ≤ hôm nay, từ 9h, lần nhắc trước cách ≥ 3 ngày (lưu trong `Store`) thì hiện thông báo kênh `no1`; chạm mở `?d=<id>` / `openDebt(id)`.
-- Khoản sót sau `ASK_AFTER_MIN` phút: thông báo cục bộ với nút "Ghi: <nhóm đoán>", ô Nói/Gõ (RemoteInput), "Không tính". Không nhắc từ 23h đến 7h.
+- **Báo khoản chi hai lần** (23/12/2026): lần đầu ngay khi app ngân hàng báo (`Fresh.add`, máy tự đọc bằng `BankText`, không chờ mạng; 23h đến 7h vẫn hiện nhưng im lặng); lần hai sau `ASK_AFTER_MIN` phút nếu vẫn chưa ghi (`PendingWorker`, không nhắc từ 23h đến 7h). Mỗi khoản một thông báo, thay nhau tại chỗ; nút "Ghi: <nhóm đoán>" có sau khi máy chủ nhận, cùng ô Nói/Gõ (RemoteInput) và "Không tính". Ghi ở đâu thì thông báo cũng tự dọn.
+- **Khoản tạm**: khoá chung giữa máy và máy chủ là `luc|số tiền` (giờ của thông báo ngân hàng, tới giây). Chưa được máy chủ xác nhận thì id là `L:<khoá>`; web lấy qua `SoTayNative.pend()` nên mở app là thấy ngay, sau mỗi lần đồng bộ web trả lại danh sách qua `synced()`, xử lý xong gọi `done()`. Có thay đổi lúc sổ đang mở thì APK gọi `window.nativeFresh`. Trước khi gửi thao tác lên máy chủ, `realId()` đổi id tạm sang id thật.
+- `BankText.kt` phải cùng luật với `parseBank`/`notiStatus` trong `apps-script/Bank.gs`: sửa một bên thì sửa cả hai rồi chạy phép thử ở mục 5. Số tài khoản cá nhân/công việc do web đưa sang; chưa có thì chờ máy chủ xác nhận mới báo.
+- Widget `HeoWidget` không tự gọi mạng: web gọi `SoTayNative.widget(json)` trong `saveCache` (giãn 400 ms) với `{m, cur, avg, d, today, pend, h, hide, t}` (`hide` = chủ tắt "Hiện số tiền trên widget" ở Cài đặt, thẻ này chỉ hiện trong APK); `PendingWorker` (15 phút) cập nhật số khoản chờ (trừ id treo `h` web gửi) và vẽ lại. Android 12+ chọn bố cục theo cỡ ô (`widget_heo` rộng, `widget_heo_small` từ 2×2). Nút mic mở `MainActivity` với extra `mic`, trang gọi `window.nativeMic`.
 - Hạn chế đổi APK: cài ngoài cửa hàng hay bị Play Protect chặn. Tính năng mới ưu tiên làm ở web.
 
 ## 3. Giao diện đã chốt
@@ -103,14 +108,17 @@ node tests/run.js                      # máy chủ với Google giả lập
 node tests/web.js /tmp                 # Playwright, chụp ảnh (VP=400x860 mặc định)
 VP=690x829 node tests/web.js /tmp      # khổ máy gập khi mở; 344x... cho khi gập
 node tests/speed.js                    # đo tốc độ mở
+node tests/fresh.js /tmp               # khoản mới hiện ngay, không ghi đôi (cầu nối APK giả lập)
+node tests/banktext/mau.js && gradle -p tests/banktext run -q   # bộ đọc trên máy khớp máy chủ
 ```
 
 - **Dữ liệu test luôn là dữ liệu giả** (tài khoản, tên, số dư, nội dung). Không bao giờ dán thông báo hay ảnh chụp thật vào test, commit, PR, ảnh minh hoạ.
 - Lên bản web: merge vào `main` là Pages tự build từ `docs/`. Nhớ đổi `VER` (và `sw.js` nếu đụng tới).
 - Lên bản máy chủ: workflow `apps-script.yml` tự chạy khi `main` đổi `apps-script/`, `core/`, `scripts/build-gs.sh`: gộp, chạy thử, đẩy bằng clasp, cập nhật đúng bản triển khai đang dùng (giữ URL), kiểm web app, hỏng thì quay về bản cũ. Cần secret `CLASPRC_JSON`, `ST_SCRIPT_ID` (tuỳ chọn `ST_DEPLOY_ID`); thiếu thì chỉ chạy thử. Cách dự phòng: trong trình soạn Apps Script thay nội dung bằng `dist/Code.gs`, Lưu, rồi Triển khai › Quản lý triển khai › bút chì › Phiên bản mới (giữ URL).
-- Lên bản APK: workflow `android.yml` chạy khi `main` đổi `android/`. Có secret `ST_KEYSTORE_B64`, `ST_PASS` thì build bản ký, ghi `apk/sotay.apk` + `version.json` (APK tự cập nhật đọc tệp này). Thiếu thì chỉ `assembleDebug` để kiểm biên dịch. Keystore không bao giờ vào repo.
+- Lên bản APK: workflow `android.yml` chạy khi `main` đổi `android/`. Có secret `ST_KEYSTORE_B64`, `ST_PASS` thì build bản ký, ghi `apk/sotay.apk` + `version.json` (APK tự cập nhật đọc tệp này). Thiếu thì chỉ `assembleDebug` để kiểm biên dịch. PR đụng `android/` cũng chỉ chạy `assembleDebug` (không phát hành), dùng để kiểm biên dịch trước khi merge vì máy chủ Claude không build Android được. Keystore không bao giờ vào repo.
 
 ## 6. Ý tưởng đang để ngỏ
 
 - Nhập sao kê ngân hàng để đối chiếu khoản sót (tính năng "chia sẻ biến động số dư" của VPBank chỉ là web push, không thay được APK).
 - Đổi icon APK theo logo "Sóng giọng" (cần build APK mới).
+- Widget: chưa có hoạt ảnh (heo chớp mắt bằng `ViewFlipper`).

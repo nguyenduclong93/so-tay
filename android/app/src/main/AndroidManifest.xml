@@ -41,6 +41,12 @@
         </activity>
 
         <receiver android:name=".NotiAction" android:exported="false" />
+        <receiver android:name=".HeoWidget" android:exported="false" android:label="Heo đất Sổ tay">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/heo_widget" />
+        </receiver>
         <service
             android:name=".BankListener"
             android:exported="true"
