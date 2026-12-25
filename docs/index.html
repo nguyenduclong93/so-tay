@@ -149,7 +149,7 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .cal .wd{font-size:11px;color:var(--mute);text-align:center;font-weight:600}
 .cal button{height:48px;border:0;border-radius:10px;font-size:12.5px;line-height:1.25;font-weight:700;background:var(--soft);color:var(--ink);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .12s}
-.cal button small{font-size:12px;font-weight:700;letter-spacing:-.02em;flex:none}.cal button:has(small){font-size:11px;font-weight:600}
+.cal button small{font-size:11.5px;font-weight:700;letter-spacing:-.02em;flex:none}.cal button:has(small){font-size:11px;font-weight:600}
 .cal button.sel{outline:2.5px solid var(--ink);outline-offset:1px;transform:scale(1.06)}.cal button.fut{opacity:.35}
 .cal button.today{box-shadow:inset 0 0 0 2px var(--acc)}
 .daybox{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;animation:drop .22s ease-out}
@@ -975,8 +975,8 @@ function drawCal(k,dl,n){
  let h=['T2','T3','T4','T5','T6','T7','CN'].map(w=>`<span class="wd">${w}</span>`).join('')+'<span></span>'.repeat(first);
  dl.forEach((v,i)=>{const t=v?Math.max(.14,Math.sqrt(v/mx)):0;h+=`<button data-d="${i}" class="${isCur&&i>=n?'fut':''} ${isCur&&i===n-1?'today':''} ${selDay===i?'sel':''}" style="${v?`background:color-mix(in srgb,var(--heat) ${Math.round(t*100)}%,var(--soft));color:${t>.8?'#fff':'inherit'}`:''}" aria-label="Ngày ${i+1}: ${vnd(v)}">${i+1}${v?`<small class="num">${kilo(v)}</small>`:''}</button>`});
  const c=$('cal');c.innerHTML=h;
- // số dài (hoặc máy đặt cỡ chữ lớn) tự thu cho vừa ô; tính lại khi gập, mở máy
- const fit=()=>{const xs=[...c.querySelectorAll('small')].map(e=>[e,(e.parentNode.clientWidth-2)/e.offsetWidth]);xs.forEach(([e,q])=>e.style.transform=q<1?`scale(${q})`:'')};
+ // mọi ô cùng một cỡ chữ: số dài nhất không vừa thì cả lịch cùng thu; tính lại khi gập, mở máy
+ const fit=()=>{const xs=[...c.querySelectorAll('small')],q=Math.min(1,...xs.map(e=>(e.parentNode.clientWidth-2)/e.offsetWidth));if(q>0)xs.forEach(e=>e.style.transform=q<1?`scale(${q})`:'')};
  new ResizeObserver(fit).observe(c);
  const showDay=i=>{selDay=i;c.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('sel',+x.dataset.d===i));
   const key=`${k}-${pad(i+1)}`,all=ROWS.filter(r=>r.d===key).sort((a,b)=>Math.abs(b.a)-Math.abs(a.a)),items=all.filter(r=>life(r.c)),out=all.filter(r=>!life(r.c)),dt=new Date(y,m-1,i+1);
