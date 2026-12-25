@@ -58,6 +58,7 @@ class NotiAction : BroadcastReceiver() {
                 val j = if (body.optString("id").isEmpty()) null else Net.post(url, body.toString())
                 if (j?.optBoolean("ok") == true || j?.optString("err") == "done") {
                     Fresh.done(c, id, false); if (body.optString("id") != id) Fresh.done(c, body.optString("id"), false)
+                    j.optJSONObject("row")?.let { Fresh.recorded(c, it) }
                     MainActivity.fresh()
                 }
                 if (j?.optBoolean("ok") == true) {

@@ -99,11 +99,16 @@ object Fresh {
         widget(c)
     }
 
+    /** Vừa ghi từ nút trên thông báo: giữ dòng máy chủ trả về để mở sổ là thấy đã ghi, tới khi web đồng bộ xong. */
+    @Synchronized fun recorded(c: Context, row: JSONObject) =
+        put(c, "wrote", (list(arr(c, "wrote")) + JSONObject().put("row", row).put("at", System.currentTimeMillis())).takeLast(50))
+
     /** Khoản đã xử lý xong (ghi, không tính, treo), từ thông báo hoặc từ web. */
     @Synchronized fun done(c: Context, id: String, clear: Boolean) {
         val rows = list(arr(c, "rows"))
         val k = if (id.startsWith(L)) id.substring(L.length) else rows.firstOrNull { it.optString("id") == id }?.let { keyOf(it) }
         put(c, "rows", rows.filter { it.optString("id") != id && keyOf(it) != k })
+        put(c, "wrote", list(arr(c, "wrote")).filter { it.optJSONObject("row")?.optString("id") != id })
         if (k != null) put(c, "new", list(arr(c, "new")).filter { it.optString("k") != k })
         sp(c).edit().putLong("t", System.currentTimeMillis()).apply()
         if (clear && k != null) c.getSystemService(NotificationManager::class.java).cancel(nid(k))
@@ -113,6 +118,7 @@ object Fresh {
     /** Web hỏi lúc mở app: khoản chờ đã biết + khoản vừa có mà máy chủ chưa kịp nhận. */
     @Synchronized fun forWeb(c: Context): String = JSONObject().put("t", sp(c).getLong("t", 0L)).put("rows", arr(c, "rows"))
         .put("fresh", JSONArray(list(arr(c, "new")).filter { it.optBoolean("ok") }))
+        .put("wrote", JSONArray(list(arr(c, "wrote")).mapNotNull { it.optJSONObject("row") }))
         .put("noti", NotificationManagerCompat.from(c).areNotificationsEnabled()).toString()
 
     /** Web vừa đồng bộ xong: {t, rows, personal, work}. */
@@ -120,7 +126,9 @@ object Fresh {
         try {
             val j = JSONObject(json)
             sp(c).edit().putString("personal", j.optString("personal")).putString("work", j.optString("work")).apply()
-            reconcile(c, j.getJSONArray("rows"), j.getLong("t"))
+            val t0 = j.getLong("t")
+            synchronized(this) { put(c, "wrote", list(arr(c, "wrote")).filter { it.optLong("at") >= t0 }) } // web đã có các dòng ghi trước lúc hỏi
+            reconcile(c, j.getJSONArray("rows"), t0)
         } catch (e: Exception) { Store.log(c, "Lỗi nhận dữ liệu từ sổ: ${e.javaClass.simpleName}") }
     }
 
