@@ -420,7 +420,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='23/12/2026 (khoản mới hiện ngay khi mở app)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='25/12/2026 (ghi từ thông báo, mở app là thấy đã ghi)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -496,7 +496,7 @@ async function run(o){const y=o.body;
   if(id){o.ids=o.ids.map(x=>x===y.id?id:x);y.id=id;saveOut()}
   else{if(y.row)ROWS=ROWS.filter(r=>r.id!==y.row.id);natDone(y.id);RESYNC=1;return true}} // đã được xử lý ở chỗ khác
  for(const f of ['tb','untb'])if(isL(y[f]))y[f]=await realId(y[f])||y[f]; // ghi nợ từ khoản tạm; không còn chờ thì máy chủ báo 'done'
- const ch=await run1(o);if(/^(resolve|resolveText|hold)$/.test(o.k)&&!y.off)natDone(y.id);if(y.tb)natDone(y.tb);return ch}
+ const ch=await run1(o);if(/^(resolve|resolveText|hold)$/.test(o.k)&&!y.off)natDone(y.id);if(y.tb)natDone(y.tb);if(o.k==='delete')natDone(y.id);return ch}
 async function run1(o){const y=o.body,keep={keep:document.visibilityState==='hidden'};let ch=false;
  const take=s=>{const r=rowById(s.id);if(!r)return;const b4=JSON.stringify(r);Object.assign(r,s);if(JSON.stringify(r)!==b4)ch=true};
  if(o.k==='add'){
@@ -551,12 +551,13 @@ const natDone=id=>{if(NAT&&NAT.done)NAT.done(id)};
 let NOTIOFF=false;const REAL={}; // id tạm -> id thật
 function fromNative(){const n=natPend();if(!n)return;NOTIOFF=n.noti===false;
  if(n.t>PENDT){PEND=n.rows.concat(PEND.filter(p=>held(p)&&!n.rows.some(x=>x.id===p.id)));PENDT=n.t}
+ for(const r of n.wrote||[])if(r&&COLOR[r.c]&&!rowById(r.id))ROWS.push(r); // vừa ghi từ nút trên thông báo
  for(const x of n.fresh){if(PEND.some(p=>pkey(p)===x.k)||(x.sent&&x.sent<PENDT))continue;
   let g='';try{const L=brain();if(L&&x.nd)g=ViCore.classify(x.nd,L)||''}catch(e){}
   PEND.push({id:'L:'+x.k,luc:x.luc,a:x.a,st:'moi',nd:x.nd,g})}
  overlay()}
 // thông báo vừa đến, hoặc vừa bấm nút trên thông báo, trong lúc sổ đang mở
-window.nativeFresh=()=>{if(!META)return;const b=JSON.stringify(PEND)+NOTIOFF;fromNative();if(JSON.stringify(PEND)+NOTIOFF!==b){saveCache();refresh()}};
+window.nativeFresh=()=>{if(!META)return;const s=()=>JSON.stringify(PEND)+NOTIOFF+ROWS.length,b=s();fromNative();if(s()!==b){saveCache();refresh()}};
 // id thật của khoản tạm; '' = máy chủ không còn khoản này ở trạng thái chờ. Điện thoại chưa gửi xong thì báo lỗi mạng để thử lại sau.
 async function realId(id){
  const find=a=>(a.find(p=>!isL(p.id)&&same(p,id))||{}).id;let r=REAL[id]||find(PEND);if(r)return REAL[id]=r;
@@ -572,13 +573,15 @@ let LEARN=null,LEARNN=-1;
 function brain(){if(typeof ViCore==='undefined')return null;if(LEARNN!==ROWS.length){LEARN={};for(const r of ROWS)if(r.n&&r.c)ViCore.learnInto(LEARN,r.n,r.c,1);LEARNN=ROWS.length}if(RULES)ViCore.setCustomRules(RULES);return LEARN}
 function localParse(t){const L=brain();if(!L)return null;try{return ViCore.parseText(t,new Date(),L).map(x=>Object.assign(x,{c:COLOR[x.c]?x.c:''}))}catch(e){return null}}
 const startDefault=()=>{const d=NOW();return (d.getFullYear()-1)+'-'+pad(d.getMonth()+1)+'-01'};
+// Dữ liệu trên máy dùng được ngay nên lúc đồng bộ ngầm chỉ nháy chấm, chữ vẫn là lần cập nhật gần nhất; chưa có gì trên máy mới ghi "đang đồng bộ"
+function syncTxt(){const t=+localStorage.getItem('st.syncAt')||0;if(!t||!META)return 'đang đồng bộ';const d=new Date(t);return 'cập nhật '+(dkey(d)===dkey(NOW())?'':d.getDate()+'/'+(d.getMonth()+1)+' ')+pad(d.getHours())+':'+pad(d.getMinutes())}
 function setSync(busy,msg){$('sync').classList.toggle('busy',!!busy);$('sync').lastElementChild.textContent=msg}
 // Đồng bộ: lần đầu hoặc sau 12 giờ thì tải đủ 1 năm; còn lại chỉ tải 2 tháng gần nhất + khoản chờ (nhẹ, nhanh).
 // Không đổi gì thì không vẽ lại trang để khỏi giật.
 let lastSync=0,syncing=null,NOBOOT=Date.now()-(+localStorage.getItem('st.noboot')||0)<6*36e5;
 function sync(){return syncing||(syncing=doSync().finally(()=>syncing=null))}
 async function doSync(){
- setSync(1,'đang đồng bộ');const lastSync0=lastSync=Date.now();
+ setSync(1,syncTxt());const lastSync0=lastSync=Date.now();
  const sig=()=>ROWS.length+'|'+PEND.length+'|'+JSON.stringify(ROWS.slice(-30))+JSON.stringify(PEND)+JSON.stringify(DEBTS);
  try{const before=META?sig():'',quick=META&&FULL&&Date.now()-FULL<12*36e5,g0=DONE;
   const d=NOW(),q=dkey(new Date(d.getFullYear(),d.getMonth()-1,1)),from=quick?q:(FROM&&FROM<startDefault()?FROM:startDefault());
@@ -588,13 +591,13 @@ async function doSync(){
   if(!l){[m,l,p]=await Promise.all([quick?null:call('meta'),call('list',{from,to:'9999-12-31'}),call('pending',{held:1})])}
   if(m)applyMeta(m);
   // trong lúc tải có thao tác vừa gửi xong: dữ liệu này cũ hơn trên máy, bỏ qua và tải lại sau
-  if(DONE!==g0||INFL){RESYNC=1;setSync(0,'đã đồng bộ');pump();return}
+  if(DONE!==g0||INFL){RESYNC=1;setSync(0,syncTxt());pump();return}
   if(quick)ROWS=ROWS.filter(r=>r.d<q).concat(l.rows);else{ROWS=l.rows;FROM=from;FULL=Date.now()}
   PEND=p.rows;PENDT=lastSync0;ASK=p.askAfter||30;keepHolds();
   // sổ nợ: máy chủ cũ chưa có thì giữ bản trên máy; khoản ngân hàng đã ghi nợ thì thôi giấu khi máy chủ không còn trả về
   if(nb&&nb.rows)DEBTS=nb.rows;{const ids=new Set(PEND.map(x=>x.id));for(const k in NOTB)if(!isL(k)&&!ids.has(k))delete NOTB[k]}fromNative();overlay();saveDebts()
   if(NAT&&NAT.synced)NAT.synced(JSON.stringify({t:lastSync0,rows:PEND.filter(w=>!isL(w.id)&&!held(w)),personal:META.personal||'',work:META.work||''}));
-  saveCache();setSync(0,'đã đồng bộ '+pad(NOW().getHours())+':'+pad(NOW().getMinutes()));if(sig()!==before)refresh();setTimeout(maybeRemind,600)}
+  saveCache();try{localStorage.setItem('st.syncAt',Date.now())}catch(e){}setSync(0,syncTxt());if(sig()!==before)refresh();setTimeout(maybeRemind,600)}
  catch(e){setSync(1,'chưa đồng bộ được');if(String(e.message)!=='auth'&&!META)snack('Không kết nối được sổ','Thử lại',sync)}}
 async function ensure(from){if(FROM&&from>=FROM)return;const to=FROM?dkey(new Date(new Date(FROM+'T00:00:00').getTime()-864e5)):'9999-12-31';const j=await call('list',{from,to});const seen=new Set(ROWS.map(r=>r.id));ROWS=ROWS.concat(j.rows.filter(r=>!seen.has(r.id)));FROM=from;saveCache()}
 const inM=k=>ROWS.filter(r=>r.d.startsWith(k));
@@ -1122,6 +1125,8 @@ if(loadCache())fromNative();overlay();pump();pushWidget();
 if(!RULES)call('rules').then(j=>{RULES=j.rules;try{localStorage.setItem('st.rules',JSON.stringify(RULES))}catch(e){}}).catch(()=>{});
 const p0=qs.get('p')||hs.get('p');
 renderHome();if(p0)renderPend(p0);
+// APK cũ không đưa được khoản mới sang sổ nên mở app vẫn phải chờ máy chủ: nhắc cập nhật, mỗi ngày một lần
+if(NAT&&!NAT.pend&&NAT.openSetup&&localStorage.getItem('st.apkAsk')!==dkey(NOW())){try{localStorage.setItem('st.apkAsk',dkey(NOW()))}catch(e){}snack('App Android đang là bản cũ. Bấm Mở rồi "Kiểm tra cập nhật" để thấy khoản mới ngay','Mở',()=>NAT.openSetup(),12000)}
 // khoản mới chỉ báo được khi điện thoại cho Sổ tay hiện thông báo: đang tắt thì nhắc bật, mỗi ngày một lần
 if(NOTIOFF&&localStorage.getItem('st.notiAsk')!==dkey(NOW())){try{localStorage.setItem('st.notiAsk',dkey(NOW()))}catch(e){}snack('Điện thoại đang tắt thông báo của Sổ tay','Bật',()=>NAT.notiSettings(),12000)}
 const d0=qs.get('d');if(d0)setTimeout(()=>window.openDebt(d0),50);else setTimeout(maybeRemind,900);

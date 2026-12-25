@@ -23,7 +23,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await page.goto('https://site.test/so-tay/', { waitUntil: 'commit' });
     await page.waitForFunction(() => { const e = document.querySelector('#hero .big'); const s = document.getElementById('splash'); return e && e.offsetParent && (!s || s.classList.contains('hide')); }, null, { timeout: 30000, polling: 20 });
     const seen = Date.now() - t0;
-    await page.waitForFunction(() => /đã đồng bộ/.test(document.getElementById('sync').textContent), null, { timeout: 30000, polling: 50 });
+    await page.waitForFunction(() => !document.getElementById('sync').classList.contains('busy'), null, { timeout: 30000, polling: 50 });
     out[lan] = { thaySo_ms: seen, dongBoXong_ms: Date.now() - t0, goiAppsScript: gasCalls, KB: Math.round(gasBytes / 1024) };
     await page.waitForTimeout(500); await page.close();
   }
