@@ -1,6 +1,6 @@
 {
- "versionCode": 13,
- "versionName": "1.13",
- "sha256": "41b5bd9fe70294c801fe840233805d134dc4a3d1ef41daf748cad3237a655428",
- "notes": "Báo ngay khoản chi mới, mở app là thấy liền (#23)"
+ "versionCode": 16,
+ "versionName": "1.16",
+ "sha256": "78d53d13ed0b131045dddb3b8cfc9913add143fdb81add9018a9f88e7c32a639",
+ "notes": "Ghi từ thông báo rồi mở app là thấy đã ghi; bỏ chữ đang đồng bộ khi đã có dữ liệu (#24)"
 }
