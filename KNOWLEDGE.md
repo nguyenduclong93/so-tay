@@ -80,8 +80,8 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 - Nút mic tròn lớn giữa thanh dưới, lớp "Đang nghe"; nói xong có nút **Lưu ngay**. Không đặt ô gõ cạnh nút nói (nút Gõ riêng).
 - **Tầm ngón cái**: khay khoản ngân hàng chờ nổi ở đáy (Fold mở: góc dưới phải), lưới 9 nhóm vị trí cố định, nhóm đoán tô viền, "Không tính" ở góc. Bảng sửa trượt từ đáy, Huỷ/Lưu ở đáy. Cài đặt là nút bánh răng nhỏ, không chiếm tab.
 - Dòng giao dịch: nhóm là chữ chính (to), nội dung là chữ phụ (nhỏ). Nội dung ngân hàng bỏ tiền tố kiểu "TÊN IN HOA chuyen khoan" khi hiển thị, Sheet giữ nguyên văn.
-- Báo cáo tháng: bánh rỗng tâm + danh sách, 3 nấc Sinh hoạt / + Gia đình / + Others. Không viết nhận xét chữ: bố cục tự cho thấy vấn đề. Chạm mục là xổ chi tiết, chạm ngày là xổ danh sách.
-- Một kiểu số tiền: đủ số, dấu chấm ngăn cách (ví dụ `70.000đ`).
+- Báo cáo tháng: bánh rỗng tâm + danh sách, 3 nấc Sinh hoạt / + Gia đình / + Others. Không viết nhận xét chữ: bố cục tự cho thấy vấn đề. Chạm mục là xổ chi tiết, chạm ngày là xổ danh sách. Lịch chi: tô đậm nhạt theo mức chi và hiện số tiền sinh hoạt trong từng ô, rút gọn theo nghìn (`680k`, `1.250k`; mọi ô cùng một cỡ chữ, số dài nhất không vừa thì cả lịch cùng thu, `fit` trong `drawCal`); danh sách của ngày tách khoản Gia đình/Others xuống mục "Ngoài sinh hoạt" để tổng khớp số trên ô.
+- Một kiểu số tiền: đủ số, dấu chấm ngăn cách (ví dụ `70.000đ`). Riêng ô ngày của lịch chi dùng `k`.
 - Font Be Vietnam Pro, thẻ chính mực xanh đậm. Logo "Sóng giọng" (icon APK chưa đổi theo).
 - Chạm có phản hồi co nhẹ rồi bật lại, chuyển tab trượt, vuốt ngang đổi tab. Không có mục "Mấy ngày trước" ở màn Hôm nay.
 - Tham khảo cách làm của Copilot Money, Cashew; không chép mã (Cashew là GPL-3.0).
