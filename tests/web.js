@@ -74,7 +74,7 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await page.screenshot({ path: out + '/web-banh.png' });
   await page.evaluate(() => scrollTo(0, 0));
   await page.click('#cal [data-d="' + (now.getDate() - 1) + '"]'); await page.waitForSelector('#daybox .daybox');
-  const calSum = await page.evaluate(() => { const e = document.querySelector('#cal .sel small'), d = t => t.replace(/\D/g, ''); return !!e && d(e.textContent) === d(document.querySelector('#daybox .dh .num').textContent) && [...document.querySelectorAll('#cal small')].every(x => x.getBoundingClientRect().width <= x.parentNode.getBoundingClientRect().width); });
+  const calSum = await page.evaluate(() => { const e = document.querySelector('#cal .sel small'), d = t => t.replace(/\D/g, ''); return !!e && /k$/.test(e.textContent) && +d(e.textContent) === Math.round(d(document.querySelector('#daybox .dh .num').textContent) / 1000) && [...document.querySelectorAll('#cal small')].every(x => x.getBoundingClientRect().width <= x.parentNode.getBoundingClientRect().width); });
   await page.$eval('#daybox', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
   await page.screenshot({ path: out + '/web-cham-ngay.png' });
   await page.evaluate(() => scrollTo(0, 0));
