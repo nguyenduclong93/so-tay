@@ -173,6 +173,11 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;min-height:38px;white-space:nowrap;flex:none}
 .chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+/* lọc nhóm: cùng lưới và vị trí nhóm với khay khoản chờ, thấy hết một lượt, không kéo ngang */
+.fgrid{padding:0 0 2px}.fgrid .pc{box-shadow:var(--shadow)}.fgrid .pc .mi{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--soft);color:var(--mute)}.fgrid .pc .mi svg{width:17px;height:17px}
+.fgrid.has .pc:not(.on){opacity:.5}
+.fsum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0 0 4px;font-size:13px;color:var(--mute)}.fsum b{color:var(--ink);font-weight:700}
+.fsum button{border:0;background:none;color:var(--acc);font-weight:700;font-size:13px;min-height:40px;padding:0 6px;white-space:nowrap}
 .cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .cpick{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:10px 6px;display:grid;justify-items:center;gap:6px;font-size:12px;font-weight:600;line-height:1.25;text-align:center;min-height:84px}
 .cpick .ico{width:36px;height:36px}
@@ -187,6 +192,8 @@ main{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;grid-template-columns:1fr 1fr 104px 1fr 1fr;align-items:end;padding:6px 6px calc(8px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 -10px 30px -20px rgba(0,0,0,.3)}
 nav.tabs>button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700;color:var(--mute);min-height:52px;justify-content:center;position:relative}
 nav.tabs>button.on{color:var(--acc)}
+/* Gõ tay là một cách ghi, không phải một tab: có nền riêng để khỏi lẫn với các tab */
+nav.tabs>#typeBtn{color:var(--ink)}nav.tabs>#typeBtn .ti{display:grid;place-items:center;width:46px;height:28px;border-radius:10px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
 nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--up);color:#fff;border-radius:9px;min-width:17px;height:17px;font-size:10.5px;display:grid;place-items:center;padding:0 4px}
 .micwrap{justify-self:center;align-self:stretch;position:relative;width:104px}
 .micbtn{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:86px;height:86px;border-radius:50%;border:6px solid var(--bg);background:linear-gradient(160deg,#25dc94,#0a8a58);color:#fff;display:grid;place-items:center;box-shadow:0 14px 28px -10px rgba(11,143,92,.75);padding:0}
@@ -202,7 +209,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .said{font-size:26px;font-weight:700;min-height:72px;max-width:440px;line-height:1.35}
 .said.ph{color:#8fb3a5;font-weight:500;font-size:20px}
 .orb{margin-top:auto}.lacts{margin-top:auto}/* nút Huỷ / Lưu ngay ở đáy, tầm ngón cái */
-.lacts{display:flex;gap:12px;width:100%;max-width:420px}.lacts .btn{flex:1;min-height:56px;font-size:16px;border-radius:18px}
+.lacts{display:flex;gap:12px;width:100%;max-width:420px}.lacts .btn{flex:1;padding:0 8px;min-height:56px;font-size:16px;border-radius:18px}
 .lacts .btn.alt{background:rgba(255,255,255,.12);color:#fff}
 .lacts .btn.pri{background:#25dc94;color:#06100c}
 /* lớp trượt + báo */
@@ -245,7 +252,7 @@ nav.tabs>button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}nav.tabs
  .sheet{left:calc(50% + 40px);max-width:600px;max-height:84vh}
  .snack{left:calc(50% + 40px);bottom:calc(16px + var(--trayH,0px) + env(safe-area-inset-bottom))}
  .pin{left:auto;right:12px;transform:none;bottom:calc(12px + env(safe-area-inset-bottom));width:min(460px,calc(100% - 104px));padding:0}
- .lacts{max-width:none;justify-content:space-between}.lacts .btn{flex:0 0 min(42%,300px)}
+ .lacts{max-width:none;justify-content:space-between}.lacts .btn{flex:0 1 300px}
  #v-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}#v-set.hide{display:none}#v-set .top,#v-set .setlead{grid-column:1/-1}
  #v-tx{max-width:760px}
 }
@@ -334,7 +341,8 @@ details.dold summary::-webkit-details-marker{display:none}
  <section id="v-tx" class="view hide">
   <div class="top"><h1>Giao dịch</h1></div>
   <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--mute)"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Tìm ghi chú, số tiền…" aria-label="Tìm giao dịch"></div>
-  <div class="chips" id="fchips"></div>
+  <div class="pgrid fgrid" id="fchips" role="group" aria-label="Lọc theo nhóm"></div>
+  <div class="fsum hide" id="fsum"></div>
   <div id="txList"></div>
  </section>
 
@@ -379,13 +387,13 @@ details.dold summary::-webkit-details-marker{display:none}
  <button data-v="rp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Báo cáo</button>
  <span class="micwrap"><button class="micbtn" id="mic" aria-label="Nói để ghi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span class="miclab" aria-hidden="true">Nói</span></span>
  <button data-v="tx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Giao dịch</button>
- <button id="typeBtn" aria-label="Gõ thay vì nói"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg>Gõ</button>
+ <button id="typeBtn" aria-label="Gõ tay thay vì nói"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg></span>Gõ tay</button>
 </nav>
 
 <div class="listen hide" id="listen" role="dialog" aria-label="Đang nghe">
  <div class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
  <div class="said ph" id="said">Đang nghe… nói như "ăn trưa 45k và gửi xe 5k"</div>
- <div class="lacts"><button class="btn alt" id="lcancel">Huỷ</button><button class="btn pri" id="lsave" disabled>Lưu ngay</button></div>
+ <div class="lacts"><button class="btn alt" id="lcancel">Huỷ</button><button class="btn alt" id="ltype">Gõ tay</button><button class="btn pri" id="lsave" disabled>Lưu ngay</button></div>
 </div>
 <div class="scrim hide" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
@@ -424,7 +432,7 @@ const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);return ymk(new Date(y,m-1
 const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
 const WD=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const NOW=()=>new Date(),CURM=()=>ymk(NOW());
-const VER='25/12/2026 (ghi từ thông báo, mở app là thấy đã ghi)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
+const VER='27/12/2026 (lọc nhóm một chạm, nút Gõ tay)'; // đổi mỗi lần lên bản để anh biết máy đã nhận bản mới chưa
 let st;function snack(m,label,fn,ms){$('snackM').innerHTML=m;const b=$('snackB');b.textContent=label||'';b.classList.toggle('hide',!label);b.onclick=()=>{$('snack').classList.remove('on');fn&&fn()};$('snack').classList.add('on');clearTimeout(st);st=setTimeout(()=>$('snack').classList.remove('on'),ms||4500)}
 
 // ---------- nhóm ----------
@@ -478,6 +486,7 @@ function enq(o){o.q=tid();o.ids=o.ids.filter(Boolean);OUT.push(o);saveOut();pump
 // bỏ một thao tác chưa gửi; trả false nếu nó đã/đang gửi
 function cancel(o){if(INFL===o||!OUT.includes(o))return false;OUT=OUT.filter(x=>x!==o);saveOut();return true}
 function remap(a,b){if(a===b)return;ROWS.forEach(r=>{if(r.id===a)r.id=b});if(NEW.has(a)){NEW.delete(a);NEW.add(b)}
+ document.querySelectorAll('button.tx[data-id]').forEach(x=>{if(x.dataset.id===a)x.dataset.id=b}); // dòng đang hiện phải theo id mới, không thì chạm vào không mở
  for(const o of OUT){o.ids=o.ids.map(x=>x===a?b:x);const y=o.body;if(y.id===a)y.id=b;if(y.row&&y.row.id===a)y.row.id=b;(y.rows||[]).forEach(r=>{if(r.id===a)r.id=b})}saveOut()}
 function ready(o,i){if(o.at&&o.at>Date.now())return false;for(let j=0;j<i;j++)if(OUT[j].ids.some(x=>o.ids.includes(x)))return false;return true}
 async function pump(){if(INFL)return;clearTimeout(PT);
@@ -622,14 +631,15 @@ function startMic(){
  if(NAT&&NAT.listen){NAT.listen();return}
  rec=new SR();rec.lang='vi-VN';rec.interimResults=true;
  rec.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;window.onNativeSpeech(t,e.results[e.results.length-1].isFinal)};
- rec.onend=()=>{if(micTarget)closeListen()};rec.onerror=()=>{if(micTarget){closeListen();snack('Không nghe được, thử lại')}};rec.start()}
+ rec.onend=()=>{if(micTarget)closeListen()};rec.onerror=()=>{if(micTarget){closeListen();snack('Không nghe được.','Gõ tay',()=>openType())}};rec.start()}
 function closeListen(){micTarget=null;$('listen').classList.add('hide');try{rec&&rec.abort()}catch(e){}rec=null}
 window.onNativeSpeech=(text,final)=>{
  if(micTarget!=='say')return;
  heard=text||heard;if(text){$('said').textContent=text;$('said').classList.remove('ph');$('lsave').disabled=false}
  if(final){const t=heard;closeListen();if(t.trim())saveText(t)}};
-window.onNativeSpeechError=()=>{if(micTarget){const t=heard;closeListen();if(t.trim())saveText(t);else snack('Không nghe được, thử lại')}};
+window.onNativeSpeechError=()=>{if(micTarget){const t=heard;closeListen();if(t.trim())saveText(t);else snack('Không nghe được.','Gõ tay',()=>openType())}};
 $('lcancel').onclick=closeListen;
+$('ltype').onclick=()=>{const t=heard;closeListen();openType(t)}; // không tiện nói, hoặc nghe sai thì sửa tiếp chữ đã nghe
 $('lsave').onclick=()=>{const t=heard;closeListen();if(t.trim())saveText(t)}; // lưu luôn chữ đang có, không chờ nhận diện xong
 $('mic').onclick=()=>{if(!canMic){openType();return}startMic()};
 $('typeBtn').onclick=()=>openType();
@@ -1023,14 +1033,20 @@ function openCat(c){
 
 // ---------- giao dịch ----------
 let fq='',fbank=false,fcat=null,limit=60;
-function renderChips(){$('fchips').innerHTML=`<button class="chip ${!fbank&&!fcat?'on':''}" data-f="all">Tất cả</button><button class="chip ${fbank?'on':''}" data-f="bank">Khớp ngân hàng</button>`+CATS.map(([n])=>`<button class="chip ${fcat===n?'on':''}" data-f="c" data-c="${esc(n)}"><i style="background:${COLOR[n]}"></i>${esc(n)}</button>`).join('')}
-$('fchips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;limit=60;const f=b.dataset.f;
+const bankF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18L12 4zM5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg>';
+function renderChips(n){
+ $('fchips').classList.toggle('has',!!(fbank||fcat));
+ $('fchips').innerHTML=CATS.map(([c])=>`<button class="pc${fcat===c?' on':''}" data-f="c" data-c="${esc(c)}" aria-pressed="${fcat===c}" aria-label="Lọc ${esc(c)}">${ico(c)}<span class="l">${esc(SHORT[c]||c)}</span></button>`).join('')+`<button class="pc${fbank?' on':''}" data-f="bank" aria-pressed="${fbank}" aria-label="Lọc khoản khớp ngân hàng"><span class="mi">${bankF}</span><span class="l">Ngân hàng</span></button>`;
+ $('fsum').classList.toggle('hide',!fbank&&!fcat);
+ $('fsum').innerHTML=`<span><b>${[fcat,fbank?'Khớp ngân hàng':''].filter(Boolean).map(esc).join(' + ')}</b> · ${n} khoản</span><button data-f="all">Bỏ lọc</button>`}
+$('fchips').onclick=$('fsum').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;limit=60;const f=b.dataset.f;
  if(f==='all'){fbank=false;fcat=null}else if(f==='bank')fbank=!fbank;else fcat=fcat===b.dataset.c?null:b.dataset.c;renderTx()};
 $('q').oninput=e=>{fq=e.target.value.trim().toLowerCase();limit=60;renderTx()};
 function renderTx(){
  if(!META){$('txList').innerHTML='<div class="card"><div class="sk"></div><div class="sk"></div></div>';return}
- renderChips();const dq=fq.replace(/\D/g,'');
+ const dq=fq.replace(/\D/g,'');
  const L=ROWS.filter(r=>(!fbank||r.b)&&(!fcat||r.c===fcat)&&(!fq||(String(r.n||'')+' '+r.c).toLowerCase().includes(fq)||(dq&&String(Math.abs(r.a)).includes(dq)))).sort((a,b)=>b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id)));
+ renderChips(L.length);
  const by={};for(const r of L.slice(0,limit))(by[r.d]=by[r.d]||[]).push(r);const tk=dkey(NOW());
  $('txList').innerHTML=(Object.keys(by).map(k=>{const dt=new Date(k+'T00:00:00'),lab=k===tk?'Hôm nay':`${WD[dt.getDay()]}, ${dt.getDate()}/${dt.getMonth()+1}/${dt.getFullYear()}`;
   return `<div class="day"><span>${lab}</span><span class="num">−${vnd(by[k].reduce((a,b)=>a+Math.abs(b.a),0))}</span></div><div class="card" style="padding:4px 14px;margin:0 0 4px">${by[k].map(rowHTML).join('')}</div>`}).join('')||'<div class="card empty">Không có giao dịch khớp.</div>')

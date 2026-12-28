@@ -78,8 +78,9 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 ## 3. Giao diện đã chốt
 
 - Tối ưu 3 khổ: điện thoại thường (~390 CSS px), máy gập khi gập (~344) và khi mở (~690). Từ 600px: thanh trái + 2 cột, không chỉ kéo giãn. Dưới 370px: thu gọn.
-- Nút mic tròn lớn giữa thanh dưới, lớp "Đang nghe"; nói xong có nút **Lưu ngay**. Không đặt ô gõ cạnh nút nói (nút Gõ riêng).
+- Nút mic tròn lớn giữa thanh dưới, lớp "Đang nghe"; nói xong có nút **Lưu ngay**. Không đặt ô gõ cạnh nút nói: có nút **Gõ tay** riêng ở góc thanh dưới (nền xanh nhạt để không lẫn với tab) và trong lớp "Đang nghe" (giữ chữ đã nghe để sửa tiếp).
 - **Tầm ngón cái**: khay khoản ngân hàng chờ nổi ở đáy (Fold mở: góc dưới phải), lưới 9 nhóm vị trí cố định, nhóm đoán tô viền, "Không tính" ở góc. Bảng sửa trượt từ đáy, Huỷ/Lưu ở đáy. Cài đặt là nút bánh răng nhỏ, không chiếm tab.
+- **Lọc ở Giao dịch**: lưới 5×2 (9 nhóm + Ngân hàng), cùng vị trí và tên ngắn (`SHORT`) với khay khoản chờ; chạm lần nữa hoặc "Bỏ lọc" là về đủ. Không dùng dải chip kéo ngang cho nhóm.
 - Dòng giao dịch: nhóm là chữ chính (to), nội dung là chữ phụ (nhỏ). Nội dung ngân hàng bỏ tiền tố kiểu "TÊN IN HOA chuyen khoan" khi hiển thị, Sheet giữ nguyên văn.
 - Báo cáo tháng: bánh rỗng tâm + danh sách, 3 nấc Sinh hoạt / + Gia đình / + Others. Không viết nhận xét chữ: bố cục tự cho thấy vấn đề. Chạm mục là xổ chi tiết, chạm ngày là xổ danh sách. Lịch chi: tô đậm nhạt theo mức chi và hiện số tiền sinh hoạt trong từng ô, rút gọn theo nghìn (`680k`, `1.250k`; mọi ô cùng một cỡ chữ, số dài nhất không vừa thì cả lịch cùng thu, `fit` trong `drawCal`); danh sách của ngày tách khoản Gia đình/Others xuống mục "Ngoài sinh hoạt" để tổng khớp số trên ô.
 - Một kiểu số tiền: đủ số, dấu chấm ngăn cách (ví dụ `70.000đ`). Riêng ô ngày của lịch chi dùng `k`.
@@ -100,6 +101,7 @@ Kiến thức và yêu cầu kỹ thuật của riêng Sổ tay: kiến trúc, q
 9. **Máy chủ của Claude** bị chặn `github.io` và `dl.google.com`: build APK bằng GitHub Actions; kiểm Pages qua `gh api repos/.../actions/runs`, không mở trực tiếp.
 10. **Workflow APK bị từ chối push** nếu `main` có commit mới trong lúc build (bước "Ghi bản mới vào apk/" đỏ, APK đã build xong): chạy lại job lỗi một lần là xong. Tránh merge PR khác trong ~2 phút sau khi merge thay đổi `android/`.
 11. **Dữ liệu thật lọt vào test** (15/12/2026) đã buộc phải viết lại toàn bộ lịch sử git và force-push. Bản sao cũ phải fetch lại và reset theo `origin`, không bao giờ push lại commit cũ. Commit cũ vẫn mở được theo SHA qua `refs/pull` của PR 1–13.
+12. **Id đổi sau khi máy chủ nhận** (`remap`, khoản từ ngân hàng): dòng đang hiện phải đổi `data-id` theo, nếu không chạm vào không mở cho tới lần đồng bộ sau.
 
 ## 5. Thử và lên bản
 

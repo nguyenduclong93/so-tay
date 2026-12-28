@@ -83,7 +83,21 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await page.screenshot({ path: out + '/web-nam.png' });
   await page.click('nav [data-v=tx]'); await page.waitForSelector('#txList .tx'); await page.waitForTimeout(200);
   await page.screenshot({ path: out + '/web-giaodich.png' });
-  await page.click('#txList .tx'); await page.waitForSelector('#sheet .cpick'); await page.waitForTimeout(400);
+  // lọc nhóm: đủ 9 nhóm + Ngân hàng trong khung nhìn, không kéo ngang; chạm là lọc, Bỏ lọc là về đủ
+  const all0 = await page.$$eval('#txList .tx', x => x.length);
+  const noScroll = await page.$eval('#fchips', e => e.scrollWidth <= e.clientWidth && e.children.length === 10 && [...e.children].every(c => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && c.querySelector('.l').scrollWidth <= c.querySelector('.l').clientWidth; }));
+  await page.click('#fchips [data-c="Di chuyển"]'); await page.waitForTimeout(300);
+  const some = await page.$$eval('#txList .tx', x => x.length);
+  await page.screenshot({ path: out + '/web-loc-nhom.png' });
+  await page.click('#fsum [data-f=all]'); await page.waitForTimeout(150);
+  const filterOk = noScroll && some > 0 && some < all0 && await page.$$eval('#txList .tx', x => x.length) === all0 && await page.$eval('#fsum', e => e.classList.contains('hide'));
+  // đang nghe mà không tiện nói: Gõ tay mở ô gõ, giữ chữ đã nghe
+  await page.click('#mic'); await page.waitForSelector('#lsave:not([disabled])'); await page.click('#ltype'); await page.waitForSelector('#tt'); await page.waitForTimeout(400);
+  const typeOk = (await page.inputValue('#tt')).includes('bún chả') && await page.$eval('#listen', e => e.classList.contains('hide'));
+  await page.screenshot({ path: out + '/web-go-tay.png' });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await drain(); // khoản ngân hàng vừa được máy chủ nhận (id đổi): chạm vào vẫn phải mở được ngay
+  await page.click('#txList .tx'); await page.waitForSelector('#sheet .cpick', { timeout: 3000 }); await page.waitForTimeout(400);
   await page.screenshot({ path: out + '/web-sua.png' });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('nav [data-v=home]'); await page.waitForTimeout(300); await page.click('#setBtn'); await page.waitForTimeout(400); await page.screenshot({ path: out + '/web-caidat.png' });
@@ -140,6 +154,6 @@ if (fs.readFileSync(path.join(__dirname, '../core/parser.js'), 'utf8') !== fs.re
   await p2.goto('http://site.test/so-tay/?a=AKfyTEST1234567890abcdef#k=khoasai1234567890');
   await p2.waitForTimeout(800);
   const leaked = await p2.$$eval('button.tx', x => x.length);
-  console.log(JSON.stringify({ calSum, debtOk, widget, wHide, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
+  console.log(JSON.stringify({ filterOk, typeOk, calSum, debtOk, widget, wHide, heldOk, unheld, instantMs, undoDel, realDel, undoAdd, add2, webRowsSaved: n, pendLeft, bankRows: sheets.GiaoDich.rows.filter(r => r[5] === 'bank').length, errors: errs, wrongKeyRows: leaked }));
   await b.close();
 })();
