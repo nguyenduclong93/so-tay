@@ -188,6 +188,9 @@ api({ act: 'resolve', key: K, id: pn.id, skip: 's' }); props.PERSONAL_ACCT = sav
   const a = { ngay: '2026-12-11', taoluc: '2026-12-11T12:00:00' }, b = { ngay: '2026-12-11', taoluc: '2026-12-11T22:20:00' }, c = { ngay: '2026-12-10', taoluc: '2026-12-11T22:16:00' };
   assert.equal(G('nearest')([a, b, c], x => G('gapMs')(x, tb)), b); }
 assert.equal(G('parseBank')('', 'Tài khoản: ****42\nSố dư: 12,345,678 đ\nabc'), null, 'không lấy số dư làm số tiền');
+// tiêu đề là số tiền dưới 1.000 đ, thân có nguyên số tài khoản: không lấy nhầm số tài khoản làm số tiền
+assert.equal(G('parseBank')('+ 321 ₫', 'Tài khoản: 31****31\nSố dư: 1,000,321 ₫\nNhan lai tu tai khoan 31413131-20260131').amt, 321);
+assert.equal(G('parseBank')('- 500 đ', 'Tài khoản: ****42\nSố dư: 999,500 đ\nThanh toan phi 12345678').amt, -500);
 
 // 7. luật riêng, xoá, dữ liệu xấu bị lọc
 const bad = api({ act: 'add', key: K, items: [{ d: '2026-12-10', a: -30000, c: 'Ăn uống', n: 'phở' }, { d: 'bad', a: 1, c: 'X' }] });

@@ -14,6 +14,9 @@ const mau = [
   ['Biến động số dư', 'Ghi có 35,000 VND tài khoản 1242. Nội dung: HOAN'],
   ['Khuyến mãi', 'Ưu đãi cuối tuần cho anh'],
   ['- 2,500 đ', 'Phi dich vu'],
+  ['+ 321 đ', 'Tài khoản: ***31\nSố dư: 1,000,321 đ\nNhan lai tu tai khoan 31413131-20260131'],
+  ['- 500 ₫', 'Tài khoản: ***42\nSố dư: 999,500 ₫\nThanh toan phi 12345678'],
+  ['Tin 24 d', 'Tài khoản: ***42\nGhi nợ 35,000 VND'],
 ];
 const ket = mau.map(([title, text]) => { const p = G('parseBank')(title, text);
   return { title, text, want: p ? [p.amt, p.acct, p.nd, G('notiStatus')(p) !== 'congviec'].join('|') : 'null' }; });

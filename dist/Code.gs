@@ -395,8 +395,10 @@ function parseBank(title, text) {
   const u = ViCore.un(s);
   let amt = null, m;
   const NUM = '(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,})(?:[.,]\\d{1,2})?';
+  // 0) cả tiêu đề chỉ là số tiền có dấu: lấy luôn, kể cả dưới 1.000 đ, không dò tiếp trong thân (thân có thể chứa số tài khoản)
+  if ((m = /^\s*([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?\s*(?:vnd|d|đ)\s*(?:\n|$)/i.exec(u))) amt = (m[1] === '-' ? -1 : 1) * +m[2].replace(/[.,]/g, '');
   // 1) có dấu +/- ngay trước số tiền
-  if ((m = new RegExp('([+-])\\s?' + NUM + '\\s*(?:vnd|d\\b|đ)', 'i').exec(u))) amt = (m[1] === '-' ? -1 : 1) * +m[2].replace(/[.,]/g, '');
+  if (amt === null && (m = new RegExp('([+-])\\s?' + NUM + '\\s*(?:vnd|d\\b|đ)', 'i').exec(u))) amt = (m[1] === '-' ? -1 : 1) * +m[2].replace(/[.,]/g, '');
   // 2) có chữ chỉ chiều tiền
   if (amt === null && (m = new RegExp('(ghi no|tru|giam|chi|thanh toan|chuyen di|debit|ghi co|cong|tang|nhan|credit)[^\\d\\n]{0,25}' + NUM, 'i').exec(u))) {
     const out = /ghi no|tru|giam|chi|thanh toan|chuyen di|debit/.test(m[1]);
