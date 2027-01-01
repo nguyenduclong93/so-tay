@@ -12,6 +12,7 @@ object BankText {
 
     private const val NUM = "(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,})(?:[.,]\\d{1,2})?"
     private val I = RegexOption.IGNORE_CASE
+    private val TITLE = Regex("^\\s*([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d+)(?:[.,]\\d{1,2})?\\s*(?:vnd|d)\\s*(?:\\n|$)", I) // cả tiêu đề là số tiền có dấu, kể cả dưới 1.000 đ
     private val SIGNED = Regex("([+-])\\s?$NUM\\s*(?:vnd|d\\b)", I)
     private val WORDED = Regex("(ghi no|tru|giam|chi|thanh toan|chuyen di|debit|ghi co|cong|tang|nhan|credit)[^\\d\\n]{0,25}$NUM", I)
     private val OUT = Regex("ghi no|tru|giam|chi|thanh toan|chuyen di|debit")
@@ -31,7 +32,7 @@ object BankText {
     fun parse(title: String, text: String): Tx? {
         val s = norm(title + "\n" + text); val u = un(s)
         fun num(x: String) = x.replace(Regex("[.,]"), "").toLongOrNull()
-        val m1 = SIGNED.find(u); val m2 = if (m1 == null) WORDED.find(u) else null
+        val m1 = TITLE.find(u) ?: SIGNED.find(u); val m2 = if (m1 == null) WORDED.find(u) else null
         val amt = when {
             m1 != null -> num(m1.groupValues[2])?.let { if (m1.groupValues[1] == "-") -it else it }
             m2 != null -> num(m2.groupValues[2])?.let { if (OUT.containsMatchIn(m2.groupValues[1])) -it else it }
